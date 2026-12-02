@@ -2,7 +2,7 @@
 
 Hand-rolled Compose Multiplatform chart primitives in `commonMain` (Android + iOS). No external charting lib. All shared logic lives in `ChartCommon.kt` next to this file; `MPAndroidChart` was used as a design reference only.
 
-Public charts: `BarChart`, `LineChart`, `AreaChart`. All three are thin wrappers over the internal `ChartScaffold`. Demo lives at `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt`. Pure helpers are unit-tested in `komoui/src/commonTest/kotlin/com/komoui/components/charts/`.
+Public charts: `BarChart` (grouped or stacked, vertical or horizontal), `LineChart`, `AreaChart`, `PieChart` (pie and donut) and `RadialChart`, plus the public `ChartLegend`. The Cartesian vertical charts are thin wrappers over the internal `ChartScaffold`; horizontal bars use `HorizontalBarPlot`; pie and radial use `PolarChartCommon.kt`. Demo lives at `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt`. Pure helpers are unit-tested in `komoui/src/commonTest/kotlin/com/komoui/components/charts/`.
 
 ## Pitfalls — read first
 
@@ -79,7 +79,14 @@ ChartCommon.kt
   ├─ data morph:   lerpSeries (SeriesTransition, private)
   ├─ tooltip:      tooltipX, Modifier.chartTooltipPlacement, ChartTooltip
   ├─ a11y:         chartSemanticsLabel
-  └─ ChartScaffold, ChartLegend, chartLabelStyle
+  └─ ChartScaffold, chartLabelStyle
+
+ChartLegend.kt
+  ├─ public:       ChartLegend, ChartLegendItem, ChartLegendPosition
+  └─ internal:     ChartLegendLayout, ChartWithLegend, rememberVisibleSeries (hidden-series state + filter)
+BarLayout.kt        stack offsets, stacked domain, bar specs, horizontal geometry (pure, tested)
+HorizontalBarChart.kt   HorizontalBarPlot, the horizontal layout and draw path
+PolarChartCommon.kt     shared pie / radial helpers: angles, selection, tooltip placement, PolarChartLayout
 
 ChartScaffold layout:
 
@@ -97,7 +104,6 @@ ChartScaffold layout:
         }
       }
     }
-    if (showLegend) ChartLegend(...)
   }
 ```
 
@@ -105,10 +111,10 @@ Each chart supplies `preparePlot: CacheDrawScope.(ChartPlotGeometry) -> DrawScop
 
 ## Recipe — adding a new Cartesian chart
 
-Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadarChart`, `RadialChart`) don't fit `ChartScaffold`; they need their own primitives in ChartCommon first.
+Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadialChart`) don't fit `ChartScaffold`; they are standalone and share `PolarChartCommon.kt`.
 
 1. **Reuse the model.** Use `ChartSeries` / `ChartPoint`; add `typealias ScatterSeries = ChartSeries` if you want a chart-specific name.
-2. **Create `ScatterChart.kt`** in `components/charts/`. Copy `LineChart.kt` as the template; keep the standard public parameters (`modifier`, `axisOptions`, `showTooltip`, `showLegend`, `animate`, `chartHeight`, `scrollable`, `minColumnWidth`, and `scrollState` last).
+2. **Create `ScatterChart.kt`** in `components/charts/`. Copy `LineChart.kt` as the template; keep the standard public parameters (`modifier`, `axisOptions`, `showTooltip`, `showLegend`, `animate`, `chartHeight`, `scrollable`, `minColumnWidth`, `legendPosition`, `legendToggleable`, and `scrollState` last). Call `rememberVisibleSeries` and wrap the chart in `ChartWithLegend`, as `LineChart.kt` does; `ChartScaffold` no longer draws the legend.
 3. **Read theme colors and px sizes at composable scope**, and `remember` any overlay lambda (pitfalls 2 and 5).
 4. **Call `ChartScaffold`** with `topInset` (e.g. `lineChartTopInset(strokeWidth)` so the max point isn't clipped), `forceZeroBaseline`, an optional `prepareOverlay`, and a `preparePlot` that positions points with `geo.positions(...)` / `geo.yFor(...)` and draws them in the returned lambda (`drawCircle` per point). Respect `progress` for the intro animation.
 5. **Put the math in pure functions** and add tests in `commonTest` (pitfall 10).
@@ -123,6 +129,9 @@ Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadarChart`, `RadialC
 ## Files at a glance
 
 - `ChartCommon.kt` — model, axis math, gestures, cache-phase helpers, tooltip, `ChartScaffold`
+- `ChartLegend.kt` — public legend, `ChartWithLegend`, hidden-series state
+- `BarLayout.kt` / `HorizontalBarChart.kt` — stacked and horizontal bar support
+- `PieChart.kt` / `RadialChart.kt` / `PolarChartCommon.kt` — polar charts
 - `BarChart.kt` / `LineChart.kt` / `AreaChart.kt` — public charts (`buildLinePath`, `monotoneControlPoints`, `decimateMinMax` live in `LineChart.kt`)
 - `komoui/src/commonTest/kotlin/com/komoui/components/charts/` — unit tests for the pure helpers
 - `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt` — demo

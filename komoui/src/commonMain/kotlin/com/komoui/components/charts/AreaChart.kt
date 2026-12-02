@@ -41,6 +41,11 @@ import com.komoui.themes.styles
  *
  * When [showPoints] is true a ring marker (same style as the scrub dot) is drawn on every data point,
  * revealed together with the line. Markers are skipped when a column is narrower than a marker (dense series).
+ *
+ * When [showLegend] is true a [ChartLegend] is placed at [legendPosition]. With [legendToggleable] its items
+ * are clickable and hide / show their series: a hidden series is left out of the plot, the y domain, the
+ * tooltip and the screen-reader summary, and the last visible series cannot be hidden. The hidden set is
+ * remembered across recompositions.
  */
 @Composable
 fun AreaChart(
@@ -58,77 +63,81 @@ fun AreaChart(
     chartHeight: Dp = 220.dp,
     scrollable: Boolean = false,
     minColumnWidth: Dp = 56.dp,
+    legendPosition: ChartLegendPosition = ChartLegendPosition.Bottom,
+    legendToggleable: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
 ) {
+    val visibility = rememberVisibleSeries(series, legendToggleable)
     val density = LocalDensity.current
     val strokePx = with(density) { strokeWidth.toPx() }
     val dotPx = with(density) { ChartDotRadius.toPx() }
     val dotInnerColor = MaterialTheme.styles.popover
     val overlay = remember(dotPx, dotInnerColor) { scrubDotsOverlay(dotPx, dotInnerColor) }
 
-    ChartScaffold(
-        series = series,
-        modifier = modifier,
-        axisOptions = axisOptions,
-        showTooltip = showTooltip,
-        showLegend = showLegend,
-        chartHeight = chartHeight,
-        scrollable = scrollable,
-        minColumnWidth = minColumnWidth,
-        scrollState = scrollState,
-        animate = animate,
-        animationDurationMillis = 800,
-        topInset = lineChartTopInset(strokeWidth),
-        forceZeroBaseline = false,
-        prepareOverlay = overlay,
-    ) { geo ->
-        val plotRect = geo.plotRect
-        val stroke = Stroke(width = strokePx)
-        // 0 clamped into the domain: the plot edge nearest to 0 when the domain excludes it.
-        val zero = 0f.coerceIn(geo.domain.start, geo.domain.endInclusive)
-        val baselineY = geo.yFor(zero)
-        // Gradient runs from the far edge toward the baseline (baseline at the domain top -> start at the bottom).
-        val gradientStartY = if (zero >= geo.domain.endInclusive) plotRect.bottom else plotRect.top
+    ChartWithLegend(series, visibility, showLegend, legendPosition, modifier) { chartModifier ->
+        ChartScaffold(
+            series = visibility.shown,
+            modifier = chartModifier,
+            axisOptions = axisOptions,
+            showTooltip = showTooltip,
+            chartHeight = chartHeight,
+            scrollable = scrollable,
+            minColumnWidth = minColumnWidth,
+            scrollState = scrollState,
+            animate = animate,
+            animationDurationMillis = 800,
+            topInset = lineChartTopInset(strokeWidth),
+            forceZeroBaseline = false,
+            prepareOverlay = overlay,
+        ) { geo ->
+            val plotRect = geo.plotRect
+            val stroke = Stroke(width = strokePx)
+            // 0 clamped into the domain: the plot edge nearest to 0 when the domain excludes it.
+            val zero = 0f.coerceIn(geo.domain.start, geo.domain.endInclusive)
+            val baselineY = geo.yFor(zero)
+            // Gradient runs from the far edge toward the baseline (baseline at the domain top -> start at the bottom).
+            val gradientStartY = if (zero >= geo.domain.endInclusive) plotRect.bottom else plotRect.top
 
-        val layers = geo.series.mapNotNull { s ->
-            // Clamp to the shared column count so a longer series doesn't draw past the plot.
-            val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
-            val points = decimateForPlot(raw, plotRect.width)
-            if (points.isEmpty()) return@mapNotNull null
+            val layers = geo.series.mapNotNull { s ->
+                // Clamp to the shared column count so a longer series doesn't draw past the plot.
+                val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
+                val points = decimateForPlot(raw, plotRect.width)
+                if (points.isEmpty()) return@mapNotNull null
 
-            val linePath = buildLinePath(points, smooth)
-            val areaPath = Path().apply {
-                addPath(linePath)
-                lineTo(points.last().x, baselineY)
-                lineTo(points.first().x, baselineY)
-                close()
+                val linePath = buildLinePath(points, smooth)
+                val areaPath = Path().apply {
+                    addPath(linePath)
+                    lineTo(points.last().x, baselineY)
+                    lineTo(points.first().x, baselineY)
+                    close()
+                }
+                val brush = if (gradientFill) {
+                    Brush.verticalGradient(
+                        colors = listOf(s.color.copy(alpha = 0.40f), s.color.copy(alpha = 0.0f)),
+                        startY = gradientStartY,
+                        endY = baselineY,
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        colors = listOf(s.color.copy(alpha = fillAlpha), s.color.copy(alpha = fillAlpha)),
+                    )
+                }
+                AreaLayer(linePath, areaPath, brush, s.color, pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
             }
-            val brush = if (gradientFill) {
-                Brush.verticalGradient(
-                    colors = listOf(s.color.copy(alpha = 0.40f), s.color.copy(alpha = 0.0f)),
-                    startY = gradientStartY,
-                    endY = baselineY,
-                )
-            } else {
-                Brush.verticalGradient(
-                    colors = listOf(s.color.copy(alpha = fillAlpha), s.color.copy(alpha = fillAlpha)),
-                )
-            }
-            AreaLayer(linePath, areaPath, brush, s.color, pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
-        }
 
-        val draw: DrawScope.(Float) -> Unit = { progress ->
-            val clipRight = plotRect.left + plotRect.width * progress
-            clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
-                for (i in layers.indices) {
-                    val layer = layers[i]
-                    drawPath(path = layer.area, brush = layer.brush)
-                    drawPath(path = layer.line, color = layer.color, style = stroke)
-                    drawPointMarkers(layer.markers, layer.color, dotPx, dotInnerColor)
+            val draw: DrawScope.(Float) -> Unit = { progress ->
+                val clipRight = plotRect.left + plotRect.width * progress
+                clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
+                    for (i in layers.indices) {
+                        val layer = layers[i]
+                        drawPath(path = layer.area, brush = layer.brush)
+                        drawPath(path = layer.line, color = layer.color, style = stroke)
+                        drawPointMarkers(layer.markers, layer.color, dotPx, dotInnerColor)
+                    }
                 }
             }
+            draw
         }
-        draw
     }
 }
 

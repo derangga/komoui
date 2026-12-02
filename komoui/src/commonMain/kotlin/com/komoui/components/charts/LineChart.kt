@@ -43,6 +43,11 @@ import kotlin.math.sign
  *
  * When [showPoints] is true a ring marker (same style as the scrub dot) is drawn on every data point,
  * revealed together with the line. Markers are skipped when a column is narrower than a marker (dense series).
+ *
+ * When [showLegend] is true a [ChartLegend] is placed at [legendPosition]. With [legendToggleable] its items
+ * are clickable and hide / show their series: a hidden series is left out of the plot, the y domain, the
+ * tooltip and the screen-reader summary, and the last visible series cannot be hidden. The hidden set is
+ * remembered across recompositions.
  */
 @Composable
 fun LineChart(
@@ -58,48 +63,52 @@ fun LineChart(
     chartHeight: Dp = 220.dp,
     scrollable: Boolean = false,
     minColumnWidth: Dp = 56.dp,
+    legendPosition: ChartLegendPosition = ChartLegendPosition.Bottom,
+    legendToggleable: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
 ) {
+    val visibility = rememberVisibleSeries(series, legendToggleable)
     val density = LocalDensity.current
     val strokePx = with(density) { strokeWidth.toPx() }
     val dotPx = with(density) { ChartDotRadius.toPx() }
     val dotInnerColor = MaterialTheme.styles.popover
     val overlay = remember(dotPx, dotInnerColor) { scrubDotsOverlay(dotPx, dotInnerColor) }
 
-    ChartScaffold(
-        series = series,
-        modifier = modifier,
-        axisOptions = axisOptions,
-        showTooltip = showTooltip,
-        showLegend = showLegend,
-        chartHeight = chartHeight,
-        scrollable = scrollable,
-        minColumnWidth = minColumnWidth,
-        scrollState = scrollState,
-        animate = animate,
-        animationDurationMillis = 800,
-        topInset = lineChartTopInset(strokeWidth),
-        forceZeroBaseline = false,
-        prepareOverlay = overlay,
-    ) { geo ->
-        val plotRect = geo.plotRect
-        val stroke = Stroke(width = strokePx)
-        val markers = ArrayList<List<Offset>>(geo.series.size)
-        val paths = geo.series.map { s ->
-            // Clamp to the shared column count so a longer series doesn't draw past the plot.
-            val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
-            markers.add(pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
-            buildLinePath(decimateForPlot(raw, plotRect.width), smooth)
-        }
-
-        val draw: DrawScope.(Float) -> Unit = { progress ->
-            val clipRight = plotRect.left + plotRect.width * progress
-            clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
-                for (i in paths.indices) drawPath(path = paths[i], color = geo.series[i].color, style = stroke)
-                for (i in markers.indices) drawPointMarkers(markers[i], geo.series[i].color, dotPx, dotInnerColor)
+    ChartWithLegend(series, visibility, showLegend, legendPosition, modifier) { chartModifier ->
+        ChartScaffold(
+            series = visibility.shown,
+            modifier = chartModifier,
+            axisOptions = axisOptions,
+            showTooltip = showTooltip,
+            chartHeight = chartHeight,
+            scrollable = scrollable,
+            minColumnWidth = minColumnWidth,
+            scrollState = scrollState,
+            animate = animate,
+            animationDurationMillis = 800,
+            topInset = lineChartTopInset(strokeWidth),
+            forceZeroBaseline = false,
+            prepareOverlay = overlay,
+        ) { geo ->
+            val plotRect = geo.plotRect
+            val stroke = Stroke(width = strokePx)
+            val markers = ArrayList<List<Offset>>(geo.series.size)
+            val paths = geo.series.map { s ->
+                // Clamp to the shared column count so a longer series doesn't draw past the plot.
+                val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
+                markers.add(pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
+                buildLinePath(decimateForPlot(raw, plotRect.width), smooth)
             }
+
+            val draw: DrawScope.(Float) -> Unit = { progress ->
+                val clipRight = plotRect.left + plotRect.width * progress
+                clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
+                    for (i in paths.indices) drawPath(path = paths[i], color = geo.series[i].color, style = stroke)
+                    for (i in markers.indices) drawPointMarkers(markers[i], geo.series[i].color, dotPx, dotInnerColor)
+                }
+            }
+            draw
         }
-        draw
     }
 }
 

@@ -16,9 +16,11 @@ import com.komoui.components.charts.AreaChart
 import com.komoui.components.charts.AreaPoint
 import com.komoui.components.charts.AreaSeries
 import com.komoui.components.charts.BarChart
+import com.komoui.components.charts.BarOrientation
 import com.komoui.components.charts.BarPoint
 import com.komoui.components.charts.BarSeries
 import com.komoui.components.charts.ChartAxisOptions
+import com.komoui.components.charts.ChartLegendPosition
 import com.komoui.components.charts.LineChart
 import com.komoui.components.charts.LinePoint
 import com.komoui.components.charts.LineSeries
@@ -29,6 +31,29 @@ import kotlinx.coroutines.flow.first
 
 private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun")
 
+/** Three series over [months] for the stacked / horizontal / legend demos. */
+@Composable
+private fun channelSeries(): List<BarSeries> = listOf(
+    BarSeries(
+        key = "desktop",
+        label = "Desktop",
+        color = MaterialTheme.styles.chart1,
+        points = months.zip(listOf(186f, 305f, 237f, 273f, 209f, 214f)).map { (m, v) -> BarPoint(m, v) },
+    ),
+    BarSeries(
+        key = "mobile",
+        label = "Mobile",
+        color = MaterialTheme.styles.chart2,
+        points = months.zip(listOf(80f, 200f, 120f, 190f, 130f, 140f)).map { (m, v) -> BarPoint(m, v) },
+    ),
+    BarSeries(
+        key = "tablet",
+        label = "Tablet",
+        color = MaterialTheme.styles.chart3,
+        points = months.zip(listOf(40f, 60f, 90f, 50f, 70f, 55f)).map { (m, v) -> BarPoint(m, v) },
+    ),
+)
+
 @Composable
 fun ChartPage() {
     Layout {
@@ -38,7 +63,7 @@ fun ChartPage() {
         )
 
         Text(
-            text = "Bar, line, and area charts with axis labels, animation, and a tap or press-and-drag tooltip.",
+            text = "Bar (grouped, stacked, horizontal), line, and area charts with axis labels, animation, a legend, and a tap or press-and-drag tooltip.",
             style = MaterialTheme.typography.titleMedium,
         )
 
@@ -275,5 +300,112 @@ fun ChartPage() {
                 showLegend = true,
             )
         }
+
+        ContentPageWithTitle("10. Bar chart — stacked (value label shows the total)") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                series = channelSeries(),
+                stacked = true,
+                showValueLabels = true,
+                showLegend = true,
+            )
+        }
+
+        ContentPageWithTitle("10b. Bar chart — stacked with negative values (stack up and down from zero)") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                series = listOf(
+                    BarSeries(
+                        key = "income",
+                        label = "Income",
+                        color = MaterialTheme.styles.chart1,
+                        points = months.zip(listOf(120f, 90f, 150f, 110f, 130f, 160f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                    BarSeries(
+                        key = "refunds",
+                        label = "Refunds",
+                        color = MaterialTheme.styles.chart4,
+                        points = months.zip(listOf(-20f, -35f, -10f, -40f, -15f, -25f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                    BarSeries(
+                        key = "costs",
+                        label = "Costs",
+                        color = MaterialTheme.styles.chart5,
+                        points = months.zip(listOf(-30f, -20f, -45f, -25f, -35f, -30f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                ),
+                stacked = true,
+                showLegend = true,
+            )
+        }
+
+        ContentPageWithTitle("11. Bar chart — horizontal, grouped, with value labels") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 300.dp,
+                series = channelSeries().take(2),
+                orientation = BarOrientation.Horizontal,
+                showValueLabels = true,
+                showLegend = true,
+            )
+        }
+
+        ContentPageWithTitle("12. Bar chart — horizontal, stacked, negative values") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 260.dp,
+                series = listOf(
+                    BarSeries(
+                        key = "online",
+                        label = "Online",
+                        color = MaterialTheme.styles.chart1,
+                        points = months.zip(listOf(120f, 90f, 150f, 110f, 130f, 160f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                    BarSeries(
+                        key = "store",
+                        label = "Store",
+                        color = MaterialTheme.styles.chart2,
+                        points = months.zip(listOf(60f, 80f, 40f, 70f, 50f, 90f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                    BarSeries(
+                        key = "returns",
+                        label = "Returns",
+                        color = MaterialTheme.styles.chart5,
+                        points = months.zip(listOf(-30f, -20f, -45f, -25f, -35f, -30f)).map { (m, v) -> BarPoint(m, v) },
+                    ),
+                ),
+                orientation = BarOrientation.Horizontal,
+                stacked = true,
+                showLegend = true,
+                legendPosition = ChartLegendPosition.Top,
+            )
+        }
+
+        ContentPageWithTitle("13. Legend — click to hide a series, positioned at the end") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                series = channelSeries(),
+                showLegend = true,
+                legendPosition = ChartLegendPosition.End,
+                legendToggleable = true,
+            )
+        }
+
+        ContentPageWithTitle("14. Legend — toggleable on a line chart, positioned at the top") {
+            LineChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                series = channelSeries().map { s -> LineSeries(s.key, s.label, s.color, s.points) },
+                showLegend = true,
+                legendPosition = ChartLegendPosition.Top,
+                legendToggleable = true,
+            )
+        }
+
+        PieChartDemos()
+        RadialChartDemos()
     }
 }

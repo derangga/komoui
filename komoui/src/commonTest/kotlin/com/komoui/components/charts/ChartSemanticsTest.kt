@@ -71,4 +71,22 @@ class ChartSemanticsTest {
         val label = chartSemanticsLabel(listOf(series("A", "x" to 1f)), { "${it.toInt()}K" })
         assertEquals("Chart, 1 series. A: min 1K, max 1K, latest 1K (x)", label)
     }
+
+    @Test
+    fun stackedAddsTheLatestTotal() {
+        val label = chartSemanticsLabel(
+            listOf(series("A", "Jan" to 10f, "Feb" to 20f), series("B", "Jan" to 5f, "Feb" to -8f)),
+            fmt,
+            stacked = true,
+        )
+        assertEquals(
+            "Chart, 2 series. A: min 10, max 20, latest 20 (Feb). B: min -8, max 5, latest -8 (Feb). Stacked, latest total 12 (Feb)",
+            label,
+        )
+    }
+
+    @Test
+    fun stackedWithoutPointsHasNoTotal() {
+        assertEquals("Chart, 1 series. A: no data", chartSemanticsLabel(listOf(series("A")), fmt, stacked = true))
+    }
 }

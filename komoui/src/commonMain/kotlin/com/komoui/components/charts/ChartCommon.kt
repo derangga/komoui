@@ -389,29 +389,34 @@ private enum class GestureStart { Tap, Scrub, LongPress, Cancel }
  *
  * Positions are local to the node this modifier sits on; on the scrolled content box that is content
  * coordinates, so [plotLeft] / [plotWidth] describe the whole (unscrolled) content.
+ *
+ * With [vertical] the slots are stacked along y instead (horizontal bar rows): [plotLeft] / [plotWidth]
+ * then mean the plot's top and height. Pass `scrolls = true` there, so only a long press scrubs and a
+ * plain (vertical) drag is left to a scrolling parent.
  */
 internal fun Modifier.chartGestures(
     columnCount: Int,
     plotLeft: Float,
     plotWidth: Float,
     scrolls: Boolean,
+    vertical: Boolean = false,
     selected: () -> Int?,
     onSelect: (Int?) -> Unit,
-): Modifier = this.pointerInput(columnCount, plotLeft, plotWidth, scrolls) {
-    fun pick(x: Float) = columnAt(x, plotLeft, plotWidth, columnCount)
+): Modifier = this.pointerInput(columnCount, plotLeft, plotWidth, scrolls, vertical) {
+    fun pick(p: Offset) = columnAt(if (vertical) p.y else p.x, plotLeft, plotWidth, columnCount)
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val start = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             awaitGestureStart(down, viewConfiguration.touchSlop, scrolls)
         } ?: GestureStart.LongPress
         when (start) {
-            GestureStart.Tap -> pick(down.position.x)
+            GestureStart.Tap -> pick(down.position)
                 ?.let { onSelect(if (it == selected()) null else it) }
             GestureStart.Scrub, GestureStart.LongPress -> {
                 val id = down.id
                 val pos = currentEvent.changes.firstOrNull { it.id == id }?.position ?: down.position
                 try {
-                    onSelect(pick(pos.x))
+                    onSelect(pick(pos))
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == id }
                         if (change == null || change.changedToUp()) {
@@ -419,7 +424,7 @@ internal fun Modifier.chartGestures(
                             break
                         }
                         if (change.positionChanged()) {
-                            onSelect(pick(change.position.x))
+                            onSelect(pick(change.position))
                             change.consume()
                         }
                     }
@@ -659,13 +664,22 @@ internal fun CacheDrawScope.prepareScrubIndicator(
  * longer series are not drawn and are left out of min, max and latest.
  *
  * Example: `Chart, 2 series. Revenue: min 10, max 214, latest 214 (Jun). Costs: no data`.
- * No series gives `Chart, no data`; a series without points gives `<label>: no data`.
+ * No series gives `Chart, no data`; a series without points gives `<label>: no data`. With [stacked] the
+ * label ends with `. Stacked, latest total 354 (Jun)` (sum over all series of the last category).
  */
-internal fun chartSemanticsLabel(series: List<ChartSeries>, format: (Float) -> String): String {
+internal fun chartSemanticsLabel(
+    series: List<ChartSeries>,
+    format: (Float) -> String,
+    stacked: Boolean = false,
+): String {
     if (series.isEmpty()) return "Chart, no data"
     // The charts draw only the first series' column count; later points are never shown.
     val columns = series.first().points.size
-    return series.joinToString(prefix = "Chart, ${series.size} series. ", separator = ". ") { s ->
+    // Stacked bars also read out the latest stack total, the figure the stack height shows.
+    val stackSummary = if (stacked && columns > 0) {
+        ". Stacked, latest total ${format(columnTotals(series, columns).last())} (${series.first().points.last().x})"
+    } else ""
+    return series.joinToString(prefix = "Chart, ${series.size} series. ", separator = ". ", postfix = stackSummary) { s ->
         val points = s.points.take(columns)
         val last = points.lastOrNull()
         if (last == null) {
@@ -702,7 +716,7 @@ internal fun lerpSeries(from: List<ChartSeries>, to: List<ChartSeries>, t: Float
  * One data change as [ChartScaffold] shows it: [from] is what was on screen when [target] became the
  * data, and [morph] runs 0 to 1 between them (it starts at 1 when nothing should animate).
  */
-private class SeriesTransition(
+internal class SeriesTransition(
     val from: List<ChartSeries>,
     val target: List<ChartSeries>,
     val morph: Animatable<Float, AnimationVector1D>,
@@ -714,6 +728,59 @@ private class SeriesTransition(
 /** Remembers the latest [SeriesTransition] so the next one can start from what it displays. */
 private class SeriesTransitionHolder {
     var last: SeriesTransition? = null
+}
+
+/** Intro [progress] (0 to 1, once) and the current data [transition] of a chart, see [rememberChartAnimation]. */
+@Stable
+internal class ChartAnimation(
+    val progress: Animatable<Float, AnimationVector1D>,
+    val transition: SeriesTransition,
+)
+
+/**
+ * The animation state shared by [ChartScaffold] and the horizontal bar layout: the intro (reveal /
+ * grow-in) runs once, when the first data arrives, and a later change of [series] morphs every value from
+ * the one displayed to the new one (see [ChartScaffold]). Both take [durationMillis]; with [animate] false
+ * everything snaps.
+ */
+@Composable
+internal fun rememberChartAnimation(series: List<ChartSeries>, animate: Boolean, durationMillis: Int): ChartAnimation {
+    // Intro (reveal / grow-in): once, when the first data arrives. Not keyed on the series, so a data
+    // change mid-intro doesn't cancel it.
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    val hasData = series.any { it.points.isNotEmpty() }
+    LaunchedEffect(hasData, animate) {
+        if (!animate) {
+            progress.snapTo(1f)
+        } else if (hasData && progress.value < 1f) {
+            progress.animateTo(1f, tween(durationMillis = durationMillis))
+        }
+    }
+
+    // Data changes: created in composition (not in an effect) so the very frame that shows the new
+    // series already starts at `from` instead of flashing the new values. `from` is what the previous
+    // transition displays right now, so an interrupted morph continues from where it was. The first
+    // data, a change with animate off, and an equal list (same remember key) don't animate.
+    val transitionHolder = remember { SeriesTransitionHolder() }
+    val transition = remember(series) {
+        val previous = transitionHolder.last
+        if (animate && previous != null && previous.target.any { it.points.isNotEmpty() }) {
+            // withoutReadObservation: the morph value must not subscribe composition to every frame.
+            SeriesTransition(Snapshot.withoutReadObservation { previous.current() }, series, Animatable(0f))
+        } else {
+            SeriesTransition(series, series, Animatable(1f))
+        }
+    }
+    // Committed only with the composition, so an abandoned one can't leave `last` on a never-shown transition.
+    SideEffect { transitionHolder.last = transition }
+    LaunchedEffect(transition, animate) {
+        if (!animate) {
+            transition.morph.snapTo(1f)
+        } else if (transition.morph.value < 1f) {
+            transition.morph.animateTo(1f, tween(durationMillis = durationMillis, easing = FastOutSlowInEasing))
+        }
+    }
+    return remember(progress, transition) { ChartAnimation(progress, transition) }
 }
 
 /**
@@ -793,7 +860,8 @@ private fun plotGeometryOrNull(
 
 /**
  * Shared chart scaffold behind [BarChart], [LineChart] and [AreaChart]. Owns the pinned y-axis,
- * horizontal-scroll wiring, tap / scrub gestures ([chartGestures]), axes/grid, scrub indicator, tooltip and legend.
+ * horizontal-scroll wiring, tap / scrub gestures ([chartGestures]), axes/grid, scrub indicator and tooltip.
+ * The legend is not part of it: the public charts wrap it with [ChartWithLegend].
  *
  * Drawing is split in three layers so animation and scrubbing stay cheap, each with its own `graphicsLayer`:
  *  - a static layer (grid + x labels) and the pinned y-axis, each a `drawWithCache` whose cache block
@@ -827,7 +895,8 @@ private fun plotGeometryOrNull(
  * horizontal scroll and the tooltip's visible bounds.
  *
  * [forceZeroBaseline] makes the domain include 0 regardless of [ChartAxisOptions.includeZero]
- * (bars). Domain and tick computation is remembered on the data (not on the whole [axisOptions], whose
+ * (bars). [stacked] (bars) fits the domain to the stack heights instead of the single values and adds
+ * the stack total to the screen-reader summary; [preparePlot] does the stacking itself. Domain and tick computation is remembered on the data (not on the whole [axisOptions], whose
  * formatter lambdas defeat data-class equality), so scrubbing doesn't recompute them every frame.
  */
 @Composable
@@ -836,7 +905,6 @@ internal fun ChartScaffold(
     modifier: Modifier,
     axisOptions: ChartAxisOptions,
     showTooltip: Boolean,
-    showLegend: Boolean,
     chartHeight: Dp,
     scrollable: Boolean,
     minColumnWidth: Dp,
@@ -845,6 +913,7 @@ internal fun ChartScaffold(
     animationDurationMillis: Int,
     topInset: Dp,
     forceZeroBaseline: Boolean,
+    stacked: Boolean = false,
     prepareOverlay: ((ChartPlotGeometry) -> (DrawScope.(Int) -> Unit))? = null,
     preparePlot: CacheDrawScope.(ChartPlotGeometry) -> (DrawScope.(Float) -> Unit),
 ) {
@@ -858,27 +927,12 @@ internal fun ChartScaffold(
     val columnCount = xLabels.size
 
     val includeZero = axisOptions.includeZero || forceZeroBaseline
-    val axis = remember(series, axisOptions.yDomain, axisOptions.yTickCount, includeZero) {
-        val allValues = series.flatMap { s -> s.points.map { it.y } }
-        niceAxis(
-            allValues.minOrNull() ?: 0f,
-            allValues.maxOrNull() ?: 0f,
-            axisOptions.yTickCount,
-            axisOptions.yDomain,
-            includeZero,
-        )
+    val axis = remember(series, axisOptions.yDomain, axisOptions.yTickCount, includeZero, stacked) {
+        valueAxis(series, stacked, axisOptions.yDomain, axisOptions.yTickCount, includeZero)
     }
     val domain = axis.domain
     val ticks = axis.ticks
-    // The default formatter gets step-aware tick labels; a custom one is used unchanged.
-    val yTickFormatter = remember(axisOptions.yLabelFormatter, ticks) {
-        val formatter = axisOptions.yLabelFormatter
-        if (formatter === DefaultYLabelFormatter && ticks.size >= 2) {
-            val step = (ticks[1] - ticks[0]).toDouble()
-            val tickLabel: (Float) -> String = { formatTick(it, step) }
-            tickLabel
-        } else formatter
-    }
+    val yTickFormatter = remember(axisOptions.yLabelFormatter, ticks) { tickLabelFormatter(axisOptions.yLabelFormatter, ticks) }
 
     val density = LocalDensity.current
     val insets = AxisInsetsDp()
@@ -892,41 +946,9 @@ internal fun ChartScaffold(
         .let { if (axisOptions.showY) max(it, labelHeightPx / 2f) else it }
     val plotInsets = PlotInsets(0f, topPx, bottomInsetPx)
 
-    // Intro (reveal / grow-in): once, when the first data arrives. Not keyed on the series, so a data
-    // change mid-intro doesn't cancel it.
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    val hasData = series.any { it.points.isNotEmpty() }
-    LaunchedEffect(hasData, animate) {
-        if (!animate) {
-            progress.snapTo(1f)
-        } else if (hasData && progress.value < 1f) {
-            progress.animateTo(1f, tween(durationMillis = animationDurationMillis))
-        }
-    }
-
-    // Data changes: created in composition (not in an effect) so the very frame that shows the new
-    // series already starts at `from` instead of flashing the new values. `from` is what the previous
-    // transition displays right now, so an interrupted morph continues from where it was. The first
-    // data, a change with animate off, and an equal list (same remember key) don't animate.
-    val transitionHolder = remember { SeriesTransitionHolder() }
-    val transition = remember(series) {
-        val previous = transitionHolder.last
-        if (animate && previous != null && previous.target.any { it.points.isNotEmpty() }) {
-            // withoutReadObservation: the morph value must not subscribe composition to every frame.
-            SeriesTransition(Snapshot.withoutReadObservation { previous.current() }, series, Animatable(0f))
-        } else {
-            SeriesTransition(series, series, Animatable(1f))
-        }
-    }
-    // Committed only with the composition, so an abandoned one can't leave `last` on a never-shown transition.
-    SideEffect { transitionHolder.last = transition }
-    LaunchedEffect(transition, animate) {
-        if (!animate) {
-            transition.morph.snapTo(1f)
-        } else if (transition.morph.value < 1f) {
-            transition.morph.animateTo(1f, tween(durationMillis = animationDurationMillis, easing = FastOutSlowInEasing))
-        }
-    }
+    val animation = rememberChartAnimation(series, animate, animationDurationMillis)
+    val progress = animation.progress
+    val transition = animation.transition
 
     val scrub = rememberChartScrubState()
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -941,8 +963,8 @@ internal fun ChartScaffold(
     val xLabelFormatter = axisOptions.xLabelFormatter
 
     // Not recomputed per scrub frame: the tooltip recomposes this scaffold on every frame.
-    val a11yLabel = remember(series, axisOptions.valueFormatter) {
-        chartSemanticsLabel(series, axisOptions.valueFormatter)
+    val a11yLabel = remember(series, axisOptions.valueFormatter, stacked) {
+        chartSemanticsLabel(series, axisOptions.valueFormatter, stacked)
     }
     Column(
         modifier = modifier
@@ -1057,10 +1079,7 @@ internal fun ChartScaffold(
                         if (showTooltip && activeIdx != null && activeIdx in 0 until columnCount) {
                             val slotWidthPx = canvasSize.width.toFloat() / columnCount
                             val title = xLabels.getOrNull(activeIdx).orEmpty()
-                            val entries = series.mapNotNull { s ->
-                                val p = s.points.getOrNull(activeIdx) ?: return@mapNotNull null
-                                TooltipEntry(s.label, axisOptions.valueFormatter(p.y), s.color)
-                            }
+                            val entries = tooltipEntries(series, activeIdx, axisOptions.valueFormatter)
                             val viewportPx = with(density) { viewportDp.toPx() }
                             ChartTooltip(
                                 title = title,
@@ -1083,12 +1102,26 @@ internal fun ChartScaffold(
                 }
             }
         }
-
-        if (showLegend) {
-            ChartLegend(items = series.map { it.label to it.color })
-        }
     }
 }
+
+/**
+ * Y-axis tick formatter for [formatter] on an axis with [ticks]: the default one gets step-aware tick
+ * labels ([formatTick]); a custom one is used unchanged.
+ */
+internal fun tickLabelFormatter(formatter: (Float) -> String, ticks: List<Float>): (Float) -> String =
+    if (formatter === DefaultYLabelFormatter && ticks.size >= 2) {
+        val step = (ticks[1] - ticks[0]).toDouble()
+        val tickLabel: (Float) -> String = { formatTick(it, step) }
+        tickLabel
+    } else formatter
+
+/** One tooltip row per series that has a point at [index], values through [format]. */
+internal fun tooltipEntries(series: List<ChartSeries>, index: Int, format: (Float) -> String): List<TooltipEntry> =
+    series.mapNotNull { s ->
+        val p = s.points.getOrNull(index) ?: return@mapNotNull null
+        TooltipEntry(s.label, format(p.y), s.color)
+    }
 
 /**
  * Left edge for a tooltip of [tooltipWidth] next to a scrub line at [anchorX], within
@@ -1168,38 +1201,6 @@ internal fun Modifier.chartTooltipPlacement(
         val top = topPx.roundToInt()
         layout(constraints.maxWidth, placeable.height + top) {
             placeable.place(x.roundToInt(), top)
-        }
-    }
-}
-
-/**
- * Small flow-row of color-dot + label chips, rendered below the chart when enabled.
- */
-@Composable
-internal fun ChartLegend(items: List<Pair<String, Color>>, modifier: Modifier = Modifier) {
-    if (items.isEmpty()) return
-    Row(
-        modifier = modifier.fillMaxWidth().padding(top = 12.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(
-            16.dp,
-            Alignment.CenterHorizontally,
-        ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEach { (label, color) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(color = color, shape = CircleShape),
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.styles.mutedForeground,
-                )
-            }
         }
     }
 }

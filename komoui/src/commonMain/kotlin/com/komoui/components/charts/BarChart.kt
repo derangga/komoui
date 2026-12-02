@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -25,37 +24,71 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/** Gap in pixels between a bar's top and its value label. */
-private const val VALUE_LABEL_GAP_PX = 4f
+/** Direction of a [BarChart]'s bars. */
+enum class BarOrientation {
+    /** Categories along the horizontal axis, bars grow upward (negative values downward). The default. */
+    Vertical,
+
+    /** Categories down the vertical axis, bars grow left to right (negative values to the left). */
+    Horizontal,
+}
 
 /**
- * Vertical bar chart supporting one or more grouped series.
+ * Bar chart supporting one or more series, grouped side by side or [stacked], vertical or horizontal.
  *
  * Each series in [series] is expected to share the same x-categories with the
  * first series; categories beyond the first series' point list are ignored.
- * When [showValueLabels] is true the y-value is drawn just above each bar.
+ * When [showValueLabels] is true the y-value is drawn just past each bar's end (see [stacked] for stacks).
  * When [showTooltip] is true, tap a column to pin a tooltip with all series values
- * for it (tap again to clear), or drag horizontally to scrub through categories
- * (whenever the chart isn't actually scrolling; otherwise long-press first).
+ * for it (tap again to clear), or drag along the category axis to scrub through categories
+ * (whenever the chart isn't actually scrolling; otherwise long-press first). Tooltips list every
+ * visible series' value, also when [stacked].
  *
- * When [scrollable] is true the plot area scrolls horizontally and each
+ * **Stacked** ([stacked] = true): the series of a category stack on top of each other instead of sitting
+ * side by side. Positive values stack up from zero and negative values down from zero, each on its own
+ * running total, so mixed signs never cancel out. The value axis is fitted to the tallest stack (still
+ * via a "nice" axis). Only the outermost segment end of each sign is rounded with [barCornerRadius]. A value
+ * label ([showValueLabels]) shows the category's net total (sum of all series) just past the end of the
+ * positive stack, not each segment's value. The screen-reader summary adds the latest total.
+ *
+ * **Horizontal** ([orientation] = [BarOrientation.Horizontal]): categories are rows (first category at the
+ * top), values run along the bottom axis. The axis options keep their data meaning: `showX` /
+ * `xLabelFormatter` apply to the category labels (left), `showY` / `yLabelFormatter` / `yTickCount` /
+ * `yDomain` to the value axis (bottom), `showHorizontalGrid` draws the grid lines at the value ticks (they
+ * run vertically) and `showVerticalGrid` the lines through the row centres. The rows share [chartHeight],
+ * so give many categories a taller chart. Scrolling is not supported there: [scrollable], [minColumnWidth]
+ * and [scrollState] are ignored. Tap a row to pin its tooltip, or long-press and drag to scrub (a plain
+ * vertical drag is left to the surrounding scroll container). Category labels wider than 96.dp are ellipsized.
+ *
+ * When [scrollable] is true (vertical only) the plot area scrolls horizontally and each
  * x-category is given at least [minColumnWidth] of space. The y-axis labels
  * stay pinned on the left. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
  * (a plain drag scrolls).
  *
- * [scrollState] is used only when [scrollable] is true and the content is wider than the viewport.
- * Pass your own to control scrolling, e.g. to start at the latest point:
+ * [scrollState] is used only when [scrollable] is true, the content is wider than the viewport and the
+ * chart is vertical. Pass your own to control scrolling, e.g. to start at the latest point:
  * `LaunchedEffect(state) { snapshotFlow { state.maxValue }.first { it in 1 until Int.MAX_VALUE }.let { state.scrollTo(it) } }`
  * (`maxValue` is `Int.MAX_VALUE` until the first layout).
  *
  * Bars are rounded only at the end away from the baseline (top for positive values, bottom for negative
- * ones) with [barCornerRadius], clamped so short or narrow bars stay well formed. While a column is
- * selected or scrubbed, the other columns are dimmed with a translucent background wash so the active one stands out.
+ * ones; right / left when horizontal) with [barCornerRadius], clamped so short or narrow bars stay well formed.
+ * While a column is selected or scrubbed, the other columns are dimmed with a translucent background wash so the active one stands out.
  *
  * Bars always start at a zero baseline: [ChartAxisOptions.includeZero] is ignored by this chart.
  *
- * Bars animate from height 0 to their final height on first composition when
- * [animate] is true; later changes of [series] animate each bar from its old height to the new one.
+ * Bars animate from length 0 to their final length on first composition when
+ * [animate] is true; later changes of [series] animate each bar from its old length to the new one.
+ *
+ * **Legend**: with [showLegend] a [ChartLegend] is placed at [legendPosition]. With [legendToggleable] its
+ * items are clickable and hide / show their series: a hidden series is left out of the bars, the value
+ * axis, the tooltip and the screen-reader summary. The hidden set is remembered across recompositions.
+ * The last visible series cannot be hidden (clicking it does nothing), so the chart is never empty.
+ * Without [showLegend] there is nothing to click, so nothing is ever hidden.
+ *
+ * @param stacked Stack the series of a category instead of grouping them.
+ * @param orientation [BarOrientation.Vertical] (default) or [BarOrientation.Horizontal].
+ * @param legendPosition Where the legend sits relative to the plot; only used with [showLegend].
+ * @param legendToggleable Make the legend clickable to hide / show series; only used with [showLegend].
  */
 @Composable
 fun BarChart(
@@ -71,7 +104,63 @@ fun BarChart(
     chartHeight: Dp = 220.dp,
     scrollable: Boolean = false,
     minColumnWidth: Dp = 56.dp,
+    stacked: Boolean = false,
+    orientation: BarOrientation = BarOrientation.Vertical,
+    legendPosition: ChartLegendPosition = ChartLegendPosition.Bottom,
+    legendToggleable: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
+) {
+    val visibility = rememberVisibleSeries(series, legendToggleable)
+    ChartWithLegend(series, visibility, showLegend, legendPosition, modifier) { chartModifier ->
+        if (orientation == BarOrientation.Horizontal) {
+            HorizontalBarPlot(
+                series = visibility.shown,
+                modifier = chartModifier,
+                axisOptions = axisOptions,
+                showTooltip = showTooltip,
+                showValueLabels = showValueLabels,
+                stacked = stacked,
+                barCornerRadius = barCornerRadius,
+                barWidthFraction = barWidthFraction,
+                animate = animate,
+                chartHeight = chartHeight,
+            )
+        } else {
+            VerticalBarPlot(
+                series = visibility.shown,
+                modifier = chartModifier,
+                axisOptions = axisOptions,
+                showTooltip = showTooltip,
+                showValueLabels = showValueLabels,
+                stacked = stacked,
+                barCornerRadius = barCornerRadius,
+                barWidthFraction = barWidthFraction,
+                animate = animate,
+                chartHeight = chartHeight,
+                scrollable = scrollable,
+                minColumnWidth = minColumnWidth,
+                scrollState = scrollState,
+            )
+        }
+    }
+}
+
+/** The vertical bars of [BarChart] (grouped or stacked) on [ChartScaffold]; [series] is already filtered by the legend. */
+@Composable
+private fun VerticalBarPlot(
+    series: List<BarSeries>,
+    modifier: Modifier,
+    axisOptions: ChartAxisOptions,
+    showTooltip: Boolean,
+    showValueLabels: Boolean,
+    stacked: Boolean,
+    barCornerRadius: Dp,
+    barWidthFraction: Float,
+    animate: Boolean,
+    chartHeight: Dp,
+    scrollable: Boolean,
+    minColumnWidth: Dp,
+    scrollState: ScrollState,
 ) {
     val density = LocalDensity.current
     val cornerPx = with(density) { barCornerRadius.toPx() }
@@ -92,11 +181,9 @@ fun BarChart(
     }
 
     // Value labels show the target values (like the tooltip) and are measured once per data change,
-    // not on every frame of a data morph.
-    val valueLabels = remember(series, showValueLabels, axisOptions.valueFormatter, textMeasurer, labelStyle) {
-        if (showValueLabels) {
-            series.map { s -> s.points.map { textMeasurer.measure(axisOptions.valueFormatter(it.y), labelStyle) } }
-        } else null
+    // not on every frame of a data morph. Stacked: one list holding each category's total.
+    val valueLabels = remember(series, showValueLabels, stacked, axisOptions.valueFormatter, textMeasurer, labelStyle) {
+        if (showValueLabels) measureValueLabels(series, stacked, axisOptions.valueFormatter, textMeasurer, labelStyle) else null
     }
 
     ChartScaffold(
@@ -104,7 +191,6 @@ fun BarChart(
         modifier = modifier,
         axisOptions = axisOptions,
         showTooltip = showTooltip,
-        showLegend = showLegend,
         chartHeight = chartHeight,
         scrollable = scrollable,
         minColumnWidth = minColumnWidth,
@@ -113,54 +199,60 @@ fun BarChart(
         animationDurationMillis = 600,
         topInset = topInset,
         forceZeroBaseline = true,
+        stacked = stacked,
         prepareOverlay = overlay,
     ) { geo ->
         val plotRect = geo.plotRect
         val baselineY = geo.yFor(0f)
-        val groupWidth = geo.slotWidth * barWidthFraction
-        val barWidth = groupWidth / geo.series.size
         val barPath = Path() // reused by every bar of every frame
 
-        // Target (fully grown) rect per bar, plus its value label, built once per size / data change (per frame while morphing).
-        val bars = ArrayList<BarGeometry>(geo.columnCount * geo.series.size)
+        // Target (fully grown) bars plus value labels, built once per size / data change (per frame while morphing).
+        val bars = ArrayList<BarSpec>(geo.columnCount * geo.series.size)
+        val labels = ArrayList<PlacedLabel>()
         for (col in 0 until geo.columnCount) {
-            val slotCenter = plotRect.left + geo.slotWidth * (col + 0.5f)
-            val groupLeft = slotCenter - groupWidth / 2f
-            geo.series.forEachIndexed { si, s ->
-                val point = s.points.getOrNull(col) ?: return@forEachIndexed
-                val targetY = geo.yFor(point.y)
-                val barLeft = groupLeft + si * barWidth
-                val label = valueLabels?.get(si)?.getOrNull(col)
-                bars.add(
-                    BarGeometry(
-                        left = barLeft + barWidth * 0.08f,
-                        width = barWidth * 0.84f,
-                        targetY = targetY,
-                        color = s.color,
-                        label = label,
-                        labelLeft = label?.let { barLeft + barWidth / 2f - it.size.width / 2f } ?: 0f,
-                        // Label sits above the fully grown bar's top.
-                        labelTop = label?.let { min(targetY, baselineY) - it.size.height - VALUE_LABEL_GAP_PX } ?: 0f,
+            val specs = barSpecsForSlot(
+                geo.series, col, stacked, plotRect.left + geo.slotWidth * col, geo.slotWidth, barWidthFraction,
+            ) { geo.yFor(it) }
+            bars.addAll(specs)
+            if (valueLabels == null) continue
+            if (stacked) {
+                val label = valueLabels.firstOrNull()?.getOrNull(col) ?: continue
+                val top = geo.yFor(stackedSegments(geo.series, col).positiveTotal) - label.size.height - VALUE_LABEL_GAP_PX
+                labels.add(PlacedLabel(label, plotRect.left + geo.slotWidth * (col + 0.5f) - label.size.width / 2f, top))
+            } else {
+                for (spec in specs) {
+                    val label = valueLabels.getOrNull(spec.seriesIndex)?.getOrNull(col) ?: continue
+                    labels.add(
+                        PlacedLabel(
+                            label,
+                            spec.cross + spec.thickness / 2f - label.size.width / 2f,
+                            // Label sits above the fully grown bar's top.
+                            min(spec.start, spec.end) - label.size.height - VALUE_LABEL_GAP_PX,
+                        )
                     )
-                )
+                }
             }
         }
 
         val draw: DrawScope.(Float) -> Unit = { growth ->
             for (i in bars.indices) {
                 val bar = bars[i]
-                val animatedTop = baselineY + (bar.targetY - baselineY) * growth
-                val top = min(animatedTop, baselineY)
-                val bottom = max(animatedTop, baselineY)
+                val animatedStart = baselineY + (bar.start - baselineY) * growth
+                val animatedEnd = baselineY + (bar.end - baselineY) * growth
+                val top = min(animatedStart, animatedEnd)
+                val bottom = max(animatedStart, animatedEnd)
                 if (bottom > top) {
-                    // Far end from the baseline: the top of a positive bar, the bottom of a negative one.
-                    val radii = barCornerRadii(bar.targetY <= baselineY, cornerPx, bar.width, bottom - top)
+                    // Far end from the baseline: the top of a positive bar, the bottom of a negative one;
+                    // inner stacked segments are not rounded.
+                    val radii = if (bar.roundEnd) {
+                        barCornerRadii(bar.positive, cornerPx, bar.thickness, bottom - top)
+                    } else BarCornerRadii(0f, 0f)
                     val topCorner = CornerRadius(radii.top)
                     val bottomCorner = CornerRadius(radii.bottom)
                     barPath.reset()
                     barPath.addRoundRect(
                         RoundRect(
-                            rect = Rect(bar.left, top, bar.left + bar.width, bottom),
+                            rect = Rect(bar.cross, top, bar.cross + bar.thickness, bottom),
                             topLeft = topCorner,
                             topRight = topCorner,
                             bottomRight = bottomCorner,
@@ -169,32 +261,17 @@ fun BarChart(
                     )
                     drawPath(barPath, bar.color)
                 }
-                if (bar.label != null && growth >= 1f) {
-                    drawText(
-                        textLayoutResult = bar.label,
-                        color = labelColor,
-                        topLeft = Offset(bar.labelLeft, bar.labelTop),
-                    )
-                }
+            }
+            if (growth >= 1f) {
+                for (l in labels) drawText(textLayoutResult = l.layout, color = labelColor, topLeft = Offset(l.left, l.top))
             }
         }
         draw
     }
 }
 
-/** One bar's fully grown rect and (optional) pre-measured value label. */
-private class BarGeometry(
-    val left: Float,
-    val width: Float,
-    val targetY: Float,
-    val color: Color,
-    val label: TextLayoutResult?,
-    val labelLeft: Float,
-    val labelTop: Float,
-)
-
 /** Alpha of the background wash dimming the non-active columns while a column is selected. */
-private const val BAR_DIM_ALPHA = 0.55f
+internal const val BAR_DIM_ALPHA = 0.55f
 
 /** Corner radii in px of the top and bottom ends of a bar; the end at the baseline has radius 0. */
 internal data class BarCornerRadii(val top: Float, val bottom: Float)
