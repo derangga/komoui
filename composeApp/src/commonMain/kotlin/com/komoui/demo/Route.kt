@@ -38,6 +38,7 @@ sealed class MainRoute(val path: String) {
     data object Field : MainRoute("field")
     data object Input : MainRoute("input")
     data object InputOTP : MainRoute("input-otp")
+    data object Pagination : MainRoute("pagination")
     data object Popover : MainRoute("popover")
     data object Progress : MainRoute("progress")
     data object RadioButton : MainRoute("radio-button")
@@ -51,6 +52,8 @@ sealed class MainRoute(val path: String) {
     data object Switch : MainRoute("switch")
     data object Tabs : MainRoute("tabs")
     data object Textarea : MainRoute("textarea")
+    data object Toggle : MainRoute("toggle")
+    data object Tooltip : MainRoute("tooltip")
     data object Themes : MainRoute("themes-selection")
 }
 

@@ -32,6 +32,7 @@ import com.komoui.demo.pages.components.EmptyPage
 import com.komoui.demo.pages.components.FieldPage
 import com.komoui.demo.pages.components.InputOTPPage
 import com.komoui.demo.pages.components.InputPage
+import com.komoui.demo.pages.components.PaginationPage
 import com.komoui.demo.pages.components.PopoverPage
 import com.komoui.demo.pages.components.ProgressPage
 import com.komoui.demo.pages.components.RadioButtonPage
@@ -45,6 +46,8 @@ import com.komoui.demo.pages.components.SonnerPage
 import com.komoui.demo.pages.components.SwitchPage
 import com.komoui.demo.pages.components.TabsPage
 import com.komoui.demo.pages.components.TextareaPage
+import com.komoui.demo.pages.components.TogglePage
+import com.komoui.demo.pages.components.TooltipPage
 import com.komoui.demo.pages.home.HomePage
 import com.komoui.demo.pages.theme.ThemesPage
 import com.komoui.demo.pages.theme.ThemesViewModel
@@ -127,6 +130,9 @@ fun ComponentNavigation(
         composable(MainRoute.InputOTP.path) {
             InputOTPPage()
         }
+        composable(MainRoute.Pagination.path) {
+            PaginationPage()
+        }
         composable(MainRoute.Popover.path) {
             PopoverPage()
         }
@@ -165,6 +171,12 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Textarea.path) {
             TextareaPage()
+        }
+        composable(MainRoute.Toggle.path) {
+            TogglePage()
+        }
+        composable(MainRoute.Tooltip.path) {
+            TooltipPage()
         }
         composable(MainRoute.Themes.path) {
             ThemesPage(viewModel<ThemesViewModel>(factory = viewModelFactory {

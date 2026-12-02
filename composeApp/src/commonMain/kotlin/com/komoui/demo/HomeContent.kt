@@ -26,6 +26,7 @@ object HomeContent {
         Content("Field", MainRoute.Field.path),
         Content("Input", MainRoute.Input.path),
         Content("Input OTP", MainRoute.InputOTP.path),
+        Content("Pagination", MainRoute.Pagination.path),
         Content("Popover", MainRoute.Popover.path),
         Content("Progress", MainRoute.Progress.path),
         Content("Radio Button", MainRoute.RadioButton.path),
@@ -39,5 +40,7 @@ object HomeContent {
         Content("Switch", MainRoute.Switch.path),
         Content("Tabs", MainRoute.Tabs.path),
         Content("Textarea", MainRoute.Textarea.path),
+        Content("Toggle", MainRoute.Toggle.path),
+        Content("Tooltip", MainRoute.Tooltip.path),
     )
 }
