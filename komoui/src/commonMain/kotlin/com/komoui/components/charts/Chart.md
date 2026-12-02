@@ -1,166 +1,129 @@
 # Chart components
 
-Hand-rolled Compose Multiplatform chart primitives in `commonMain` (Android + iOS). No external charting lib. All shared logic lives in `ChartCommon.kt` next to this file.
+Hand-rolled Compose Multiplatform chart primitives in `commonMain` (Android + iOS). No external charting lib. All shared logic lives in `ChartCommon.kt` next to this file; `MPAndroidChart` was used as a design reference only.
 
-Public charts: `BarChart`, `LineChart`, `AreaChart`. Demo lives at `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt`.
+Public charts: `BarChart`, `LineChart`, `AreaChart`. All three are thin wrappers over the internal `ChartScaffold`. Demo lives at `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt`. Pure helpers are unit-tested in `komoui/src/commonTest/kotlin/com/komoui/components/charts/`.
 
 ## Pitfalls — read first
 
 These cost real debug time. Don't repeat them.
 
-### 1. `Canvas` collapses to 0 height unless you give it a FIXED height
+### 1. A draw node collapses to 0 height unless you give it a FIXED height
 
-`Canvas` is internally `Spacer(modifier.drawBehind(...))`. `Spacer`'s `MeasurePolicy` only takes a non-zero size when `Constraints.hasFixedHeight` (i.e. `minHeight == maxHeight`). `defaultMinSize(minHeight = X.dp)` only lifts the minimum — `maxHeight` stays whatever the parent gave it (often `Infinity` inside a scrolling Column), so Canvas measures to **0** and everything collapses against `plotRect.bottom = 0`. Bars look like flat pills near the top, y-axis labels stack on top of x-axis labels.
+`Canvas` / `Spacer` only takes a non-zero size when `Constraints.hasFixedHeight` (i.e. `minHeight == maxHeight`). `defaultMinSize(minHeight = X.dp)` only lifts the minimum — `maxHeight` stays whatever the parent gave it (often `Infinity` inside a scrolling Column), so the node measures to **0** and everything collapses against `plotRect.bottom = 0`.
 
-**Rule:** wrap the chart canvas in a `Box(Modifier.height(chartHeight))` and give the Canvas `Modifier.fillMaxSize()`. Never rely on `defaultMinSize` alone for chart sizing.
+**Rule:** `ChartScaffold` puts the plot in a `Row(Modifier.height(chartHeight))` and every layer is `Spacer(Modifier.fillMaxSize())`. Keep a `chartHeight: Dp` parameter on every chart; never rely on `defaultMinSize` alone.
 
 ### 2. `MaterialTheme.*` only works at the @Composable level, not inside `DrawScope`
 
-The `Canvas { ... }` lambda runs in `DrawScope`, not in a `@Composable` context. Reading `MaterialTheme.styles.popover` inside the draw lambda **does not compile / does not recompose correctly**. Always read theme values into local `val`s outside the Canvas:
+Draw and cache lambdas are not `@Composable`. Read theme values into local `val`s first and capture them:
 
 ```kotlin
-val gridColor = MaterialTheme.styles.border
-val labelColor = MaterialTheme.styles.mutedForeground
 val dotInnerColor = MaterialTheme.styles.popover
-Canvas(...) {
-    drawCircle(color = dotInnerColor, ...)  // use the captured val
-}
+val overlay = remember(dotPx, dotInnerColor) { scrubDotsOverlay(dotPx, dotInnerColor) }
 ```
 
-### 3. Text on Canvas needs `TextMeasurer`, not Compose `Text`
+### 3. Text on the plot needs `TextMeasurer`, and is measured in the cache phase only
 
-For axis labels and value labels we draw text into the canvas:
-```kotlin
-val textMeasurer = rememberTextMeasurer()       // composable scope
-// inside Canvas:
-val measured = textMeasurer.measure(label, labelStyle)
-drawText(textLayoutResult = measured, color = labelColor, topLeft = Offset(x, y))
-```
-Don't try to position a `Text` composable at arbitrary pixel coordinates derived from data — that won't align with grid lines.
+Axis and value labels are drawn with `drawText(textLayoutResult = ...)`. Call `textMeasurer.measure(...)` inside a `drawWithCache` block or a `remember`, never in a per-frame draw lambda. Don't position a `Text` composable at data-derived pixel coordinates — it won't align with the grid.
 
-### 4. Drag-scrub tooltip conflicts with `Modifier.horizontalScroll` — gesture ownership
+### 4. Gestures: never claim a pointer before you know what the gesture is
 
-Both modifiers compete for the same pointer stream, but they use **incompatible claim strategies**:
+`Modifier.chartGestures` shares the pointer stream with `horizontalScroll` and with any vertically scrolling parent. It consumes nothing until the gesture is decided:
 
-- **`Modifier.horizontalScroll`** (`Modifier.scrollable` under the hood) is **claim-after-touch-slop**: it does NOT consume the down event, watches for movement, and only consumes once the drag distance exceeds touch slop (~3–8dp). That lets quick taps fall through to children — scroll only "wins" once it's clear the user is dragging.
-- **`Modifier.chartScrub`** is **claim-on-down**: in `awaitPointerEventScope` it calls `change.consume()` on the very first down event. This is deliberate — the UX we want is "press anywhere, tooltip appears under the finger instantly and follows it." A touch-slop delay would make the tooltip feel sluggish.
+- **Tap** (up within long-press timeout and slop): selects the column; tapping the selected column clears it.
+- **Horizontal drag past slop**: scrubs, but only when the chart isn't actually scrolling (`scrolls = needsScroll`). A vertical drag is left to the parent.
+- **Long press, then drag**: scrubs in either mode. While scrolling, a plain drag before the long press is left to `horizontalScroll`.
 
-Result: `chartScrub` claims the gesture before `scrollable` ever sees enough movement to decide. The chart never scrolls.
+Claiming on down (the old `chartScrub`) starved `horizontalScroll`, which is why tooltips used to be disabled in scrollable mode. Don't bring that back.
 
-We resolve it by force-disabling the tooltip in scrollable mode:
-```kotlin
-val effectiveShowTooltip = showTooltip && !scrollable
-```
+### 5. Key `remember` on content-equal data
 
-If you want both to coexist, pick one of:
-1. **Long-press-then-scrub** (Apple Stocks pattern): wait for `awaitLongPressOrCancellation` before claiming. Plain drag = scroll; long press + drag = scrub. Intuitive and common.
-2. **Tap-only tooltip**: use `detectTapGestures` on tap-release — doesn't consume the down event, so scroll still works. Loses smooth scrubbing.
-3. **Two-pointer scrub**: only claim on second finger. Works, but most users won't discover the gesture.
-
-Don't just remove the `&& !scrollable` guard — without changing the claim strategy you'll silently break scroll.
-
-### 5. `LaunchedEffect(series)` restarts the animation on **content-equal** lists
-
-`series: List<XSeries>` is freshly allocated on every parent recomposition. `BarSeries` is a data class with `points: List<BarPoint>` (also data classes), so `list1.equals(list2)` is `true` when content matches and `LaunchedEffect` does **not** re-run. Good. But if you key on a `List<...>` of non-data-class wrappers, equality falls back to reference and the animation restarts forever. Keep series and point types as `@Immutable data class`.
+`ChartSeries` / `ChartPoint` are `@Immutable data class`es, so a freshly allocated but equal `series` list doesn't change `remember(series)` keys and doesn't restart the data morph. Keep them data classes. The same goes for lambdas you pass into `ChartScaffold` (`prepareOverlay`, formatters): `remember` them, or use a named `object` like `DefaultYLabelFormatter`. An unstable lambda changes every recomposition and rebuilds the draw caches — and the scaffold recomposes on every scrub frame because of the tooltip.
 
 ### 6. `BoxWithConstraints` viewport math is in `Dp`, not `Int`
 
-Inside `BoxWithConstraints`, `maxWidth` is already a `Dp` (NOT `constraints.maxWidth` which is `Int` pixels). Multiplying by `Int` columnCount and `Dp` minColumnWidth gives Dp directly — no `with(density)` needed:
+Inside `BoxWithConstraints`, `maxWidth` is already a `Dp` (NOT `constraints.maxWidth`, which is `Int` pixels):
+
 ```kotlin
 val viewportDp = maxWidth                       // Dp
 val rawContentDp = minColumnWidth * columnCount // Dp
 ```
 
-### 7. The y-domain must include 0 for bars/areas; use `niceCeil` for the top
+### 7. Y domain and ticks come from `niceAxis`, nothing else
 
-`ChartCommon.computeDomain` already handles this. Don't hand-roll min/max in a new chart — call `computeDomain(min, max, override)` and `yTicks(domain, count)`.
+`niceAxis(min, max, tickCount, override, includeZero)` picks a nice 1/2/5 × 10ⁿ step first, then snaps the domain outward to step multiples. Bars pass `forceZeroBaseline = true`; line/area honour `ChartAxisOptions.includeZero` (default `true`; `false` auto-fits the data). Don't hand-roll min/max or equal-split ticks.
+
+### 8. Formatters: ticks are compact, data values are exact
+
+With the default `yLabelFormatter`, tick labels use `formatTick` (step-aware, "1.2K"), while the tooltip, bar value labels and screen-reader summary use `ChartAxisOptions.valueFormatter` → `formatValue` ("1234"). A caller-supplied `yLabelFormatter` is used for all of them.
+
+### 9. Keep per-frame state out of composition and out of the series layer
+
+- Only the scrub overlay layer reads `scrub.index`. The series layer must never read it, or every scrub frame re-records all bars / paths.
+- Animated values and `scrollState.value` are read in draw or layout lambdas (`onDrawBehind`, `Modifier.layout`), not in composition.
+
+### 10. commonTest can't touch `Path`, `TextMeasurer` or the Compose runtime
+
+Android host tests run against a stubbed `Path`. Keep geometry/format logic in pure `internal` functions (`niceAxis`, `xLabelLayout`, `tooltipX`, `barCornerRadii`, `monotoneControlPoints`, `chartSemanticsLabel`, ...) and test those.
 
 ## Architecture in 60 seconds
 
 ```
 ChartCommon.kt
-  ├─ data classes:  BarSeries/BarPoint, LineSeries/LinePoint, AreaSeries/AreaPoint
-  ├─ ChartAxisOptions, ChartScrubState
-  ├─ niceCeil, computeDomain, yTicks
-  ├─ DrawScope helpers:  drawAxesAndGrid, drawYAxisOnly, drawScrubIndicator
-  ├─ Modifier.chartScrub  (gesture)
-  └─ @Composable ChartTooltip, ChartLegend, chartLabelStyle, rememberChartScrubState
+  ├─ model:        ChartPoint, ChartSeries (Bar/Line/Area* are typealiases), ChartAxisOptions
+  ├─ axis math:    niceStep, niceAxis, formatTick, formatValue, defaultYFormatter
+  ├─ x labels:     xLabelLayout, xLabelStride, clampLabelLeft
+  ├─ gestures:     columnAt, Modifier.chartGestures, ChartScrubState
+  ├─ cache phase:  prepareAxesAndGrid, prepareYAxis, prepareScrubIndicator, drawScrubDots / scrubDotsOverlay
+  ├─ data morph:   lerpSeries (SeriesTransition, private)
+  ├─ tooltip:      tooltipX, Modifier.chartTooltipPlacement, ChartTooltip
+  ├─ a11y:         chartSemanticsLabel
+  └─ ChartScaffold, ChartLegend, chartLabelStyle
 
-BarChart.kt / LineChart.kt / AreaChart.kt
-  Each is a single public @Composable. Same outer layout:
+ChartScaffold layout:
 
-    Column(modifier) {
-      Row(.fillMaxWidth().height(chartHeight)) {
-        Canvas(yAxisWidthDp, fillMaxHeight)         // pinned y-axis (drawYAxisOnly)
-        BoxWithConstraints(weight(1f), fillMaxHeight) {
-          Box(fillMaxSize + optional horizontalScroll) {
-            Canvas(width(contentWidthDp), fillMaxHeight, chartScrub?) {
-              drawAxesAndGrid (with showY = false)
-              draw bars / lines / area
-              drawScrubIndicator if scrubbing
-            }
-            tooltip overlay (positioned by Modifier.padding)
+  Column(modifier.semantics { contentDescription = chartSemanticsLabel(...) }) {
+    Row(.fillMaxWidth().height(chartHeight)) {
+      Spacer(yAxisWidth) + drawWithCache(prepareYAxis)        // pinned y-axis
+      BoxWithConstraints(weight(1f)) {
+        Box(fillMaxSize + horizontalScroll(scrollState) if needsScroll) {
+          Box(width(contentWidthDp), chartGestures) {
+            Spacer + graphicsLayer + drawWithCache(prepareAxesAndGrid)   // static: grid + x labels
+            Spacer + graphicsLayer + drawWithCache(preparePlot)          // series: reads intro progress + morph only
+            Spacer + graphicsLayer + drawWithCache(indicator + prepareOverlay)  // overlay: only reader of scrub.index
+            ChartTooltip(Modifier.chartTooltipPlacement(...))            // clamped to visible viewport, animated
           }
         }
       }
-      if (showLegend) ChartLegend(...)
     }
+    if (showLegend) ChartLegend(...)
+  }
 ```
 
-## Recipe — adding a new chart family
+Each chart supplies `preparePlot: CacheDrawScope.(ChartPlotGeometry) -> DrawScope.(progress: Float) -> Unit`: build paths/rects/brushes from the geometry once, return a lambda that only issues draw calls. `prepareOverlay` is optional (bars: dim the other columns; line/area: scrub dots).
 
-Worked example: `ScatterChart`. Same shape applies to `PieChart`, `RadarChart`, `RadialChart` (those need polar-coordinate primitives instead of `drawAxesAndGrid`, so add them to ChartCommon first).
+## Recipe — adding a new Cartesian chart
 
-1. **Add data types to `ChartCommon.kt`** next to the existing ones:
-   ```kotlin
-   @Immutable
-   data class ScatterSeries(
-       val key: String,
-       val label: String,
-       val color: Color,
-       val points: List<ScatterPoint>,
-   )
-   @Immutable
-   data class ScatterPoint(val x: String, val y: Float)
+Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadarChart`, `RadialChart`) don't fit `ChartScaffold`; they need their own primitives in ChartCommon first.
+
+1. **Reuse the model.** Use `ChartSeries` / `ChartPoint`; add `typealias ScatterSeries = ChartSeries` if you want a chart-specific name.
+2. **Create `ScatterChart.kt`** in `components/charts/`. Copy `LineChart.kt` as the template; keep the standard public parameters (`modifier`, `axisOptions`, `showTooltip`, `showLegend`, `animate`, `chartHeight`, `scrollable`, `minColumnWidth`, and `scrollState` last).
+3. **Read theme colors and px sizes at composable scope**, and `remember` any overlay lambda (pitfalls 2 and 5).
+4. **Call `ChartScaffold`** with `topInset` (e.g. `lineChartTopInset(strokeWidth)` so the max point isn't clipped), `forceZeroBaseline`, an optional `prepareOverlay`, and a `preparePlot` that positions points with `geo.positions(...)` / `geo.yFor(...)` and draws them in the returned lambda (`drawCircle` per point). Respect `progress` for the intro animation.
+5. **Put the math in pure functions** and add tests in `commonTest` (pitfall 10).
+6. **Wire the demo:** add a `ContentPageWithTitle("N. Scatter chart") { ScatterChart(...) }` section to `ChartPage.kt`, with colors from `MaterialTheme.styles.chart1..chart5`.
+7. **Verify on both targets:**
+   ```bash
+   ./gradlew :komoui:allTests
+   ./gradlew :composeApp:compileDebugKotlinAndroid
+   ./gradlew :komoui:compileKotlinIosSimulatorArm64    # slow first run
    ```
-
-2. **Create `ScatterChart.kt`** in `components/charts/`. Copy `LineChart.kt` as the starting template — it has the closest skeleton (single canvas, scrub, scrollable). Replace the path-building section with whatever your chart draws (e.g. `drawCircle` per point).
-
-3. **Pull theme colors at composable scope, not inside Canvas:**
-   ```kotlin
-   val gridColor = MaterialTheme.styles.border
-   val labelColor = MaterialTheme.styles.mutedForeground
-   val indicatorColor = MaterialTheme.styles.mutedForeground
-   ```
-
-4. **Compute domain and ticks via the shared helpers** — do NOT roll your own:
-   ```kotlin
-   val domain = computeDomain(minValue, maxValue, axisOptions.yDomain)
-   val ticks = yTicks(domain, axisOptions.yTickCount)
-   ```
-
-5. **Use the standard layout** (Row with pinned y-axis + BoxWithConstraints plot). Copy verbatim from `LineChart.kt` — the structure is identical for every Cartesian chart.
-
-6. **For the plot canvas, pass `plotAxisOptions = axisOptions.copy(showY = false)`** to `drawAxesAndGrid`. The y-axis labels are drawn separately in the pinned canvas via `drawYAxisOnly`.
-
-7. **Add a `chartHeight: Dp = 220.dp` parameter** (NOT just a `Modifier.height(...)` from the caller — see pitfall #1).
-
-8. **Support `scrollable: Boolean = false` + `minColumnWidth: Dp = 56.dp`** by copying the `BoxWithConstraints { ... }` block. Force-disable tooltip in scrollable mode (pitfall #4).
-
-9. **Wire the demo:**
-   - Add a section to `ChartPage.kt` with `ContentPageWithTitle("N. Scatter chart") { ScatterChart(...) }`.
-   - Pull colors from `MaterialTheme.styles.chart1..chart5` (already defined in `KomoStyles.kt`).
-
-10. **Verify on both targets:**
-    ```bash
-    ./gradlew :komoui:compileCommonMainKotlinMetadata
-    ./gradlew :composeApp:compileDebugKotlinAndroid
-    ./gradlew :komoui:compileKotlinIosSimulatorArm64    # slow first run
-    ```
 
 ## Files at a glance
 
-- `ChartCommon.kt` — types, helpers, drawing primitives
-- `BarChart.kt` / `LineChart.kt` / `AreaChart.kt` — public charts
+- `ChartCommon.kt` — model, axis math, gestures, cache-phase helpers, tooltip, `ChartScaffold`
+- `BarChart.kt` / `LineChart.kt` / `AreaChart.kt` — public charts (`buildLinePath`, `monotoneControlPoints`, `decimateMinMax` live in `LineChart.kt`)
+- `komoui/src/commonTest/kotlin/com/komoui/components/charts/` — unit tests for the pure helpers
 - `composeApp/src/commonMain/kotlin/com/komoui/demo/pages/components/ChartPage.kt` — demo
-- `composeApp/src/commonMain/kotlin/com/komoui/demo/{Route.kt,HomeContent.kt,navigation/MainNavigation.kt}` — demo route wiring (Chart route already exists; only add new demo sections, no new route needed for chart variants)
+- `composeApp/src/commonMain/kotlin/com/komoui/demo/{Route.kt,HomeContent.kt,navigation/MainNavigation.kt}` — demo route wiring (Chart route already exists; only add new demo sections)
