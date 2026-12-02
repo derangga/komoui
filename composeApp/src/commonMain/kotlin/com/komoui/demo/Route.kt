@@ -52,6 +52,7 @@ sealed class MainRoute(val path: String) {
     data object Switch : MainRoute("switch")
     data object Tabs : MainRoute("tabs")
     data object Textarea : MainRoute("textarea")
+    data object TimePicker : MainRoute("time-picker")
     data object Toggle : MainRoute("toggle")
     data object Tooltip : MainRoute("tooltip")
     data object Themes : MainRoute("themes-selection")

@@ -40,6 +40,7 @@ object HomeContent {
         Content("Switch", MainRoute.Switch.path),
         Content("Tabs", MainRoute.Tabs.path),
         Content("Textarea", MainRoute.Textarea.path),
+        Content("Time Picker", MainRoute.TimePicker.path),
         Content("Toggle", MainRoute.Toggle.path),
         Content("Tooltip", MainRoute.Tooltip.path),
     )

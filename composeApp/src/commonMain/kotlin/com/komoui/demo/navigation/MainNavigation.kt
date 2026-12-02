@@ -46,6 +46,7 @@ import com.komoui.demo.pages.components.SonnerPage
 import com.komoui.demo.pages.components.SwitchPage
 import com.komoui.demo.pages.components.TabsPage
 import com.komoui.demo.pages.components.TextareaPage
+import com.komoui.demo.pages.components.TimePickerPage
 import com.komoui.demo.pages.components.TogglePage
 import com.komoui.demo.pages.components.TooltipPage
 import com.komoui.demo.pages.home.HomePage
@@ -171,6 +172,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Textarea.path) {
             TextareaPage()
+        }
+        composable(MainRoute.TimePicker.path) {
+            TimePickerPage()
         }
         composable(MainRoute.Toggle.path) {
             TogglePage()

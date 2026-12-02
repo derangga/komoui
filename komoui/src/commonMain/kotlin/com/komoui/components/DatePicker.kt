@@ -193,12 +193,12 @@ fun DateRangePicker(
 }
 
 /**
- * Shared trigger + popup scaffold behind [DatePicker] and [DateRangePicker]. Renders the bordered
+ * Shared trigger + popup scaffold behind [DatePicker], [DateRangePicker] and [TimePicker]. Renders the bordered
  * input field showing [displayText] (or [placeholder]) and hosts [popover] in an anchored popup,
  * passing it a dismiss callback to close after a selection.
  */
 @Composable
-private fun DatePickerScaffold(
+internal fun DatePickerScaffold(
     modifier: Modifier,
     displayText: String?,
     hasValue: Boolean,
