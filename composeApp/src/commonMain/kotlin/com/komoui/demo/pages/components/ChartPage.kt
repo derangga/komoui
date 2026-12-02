@@ -3,9 +3,12 @@ package com.komoui.demo.pages.components
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -15,12 +18,14 @@ import com.komoui.components.charts.AreaSeries
 import com.komoui.components.charts.BarChart
 import com.komoui.components.charts.BarPoint
 import com.komoui.components.charts.BarSeries
+import com.komoui.components.charts.ChartAxisOptions
 import com.komoui.components.charts.LineChart
 import com.komoui.components.charts.LinePoint
 import com.komoui.components.charts.LineSeries
 import com.komoui.themes.styles
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.coroutines.flow.first
 
 private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun")
 
@@ -33,7 +38,7 @@ fun ChartPage() {
         )
 
         Text(
-            text = "Bar, line, and area charts with axis labels, animation, and a press-and-drag tooltip.",
+            text = "Bar, line, and area charts with axis labels, animation, and a tap or press-and-drag tooltip.",
             style = MaterialTheme.typography.titleMedium,
         )
 
@@ -92,10 +97,27 @@ fun ChartPage() {
             )
         }
 
-        ContentPageWithTitle("3. Line chart — single series, smooth") {
+        ContentPageWithTitle("2b. Bar chart — negative values (rounded at the far end, active column highlighted)") {
+            BarChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                series = listOf(
+                    BarSeries(
+                        key = "net",
+                        label = "Net",
+                        color = MaterialTheme.styles.chart2,
+                        points = months.zip(listOf(120f, -80f, 60f, -150f, 90f, -30f))
+                            .map { (m, v) -> BarPoint(m, v) },
+                    ),
+                ),
+            )
+        }
+
+        ContentPageWithTitle("3. Line chart — single series, smooth, with point markers") {
             LineChart(
                 modifier = Modifier.fillMaxWidth(),
                 chartHeight = 240.dp,
+                showPoints = true,
                 series = listOf(
                     LineSeries(
                         key = "visitors",
@@ -132,10 +154,28 @@ fun ChartPage() {
             )
         }
 
-        ContentPageWithTitle("5. Area chart with gradient") {
+        ContentPageWithTitle("5. Line chart — auto-fit y axis (no zero baseline)") {
+            LineChart(
+                modifier = Modifier.fillMaxWidth(),
+                chartHeight = 240.dp,
+                axisOptions = ChartAxisOptions(includeZero = false),
+                series = listOf(
+                    LineSeries(
+                        key = "price",
+                        label = "Price",
+                        color = MaterialTheme.styles.chart1,
+                        points = months.zip(listOf(982f, 1004f, 996f, 1018f, 1009f, 1020f))
+                            .map { (m, v) -> LinePoint(m, v) },
+                    ),
+                ),
+            )
+        }
+
+        ContentPageWithTitle("6. Area chart with gradient and point markers") {
             AreaChart(
                 modifier = Modifier.fillMaxWidth(),
                 chartHeight = 240.dp,
+                showPoints = true,
                 series = listOf(
                     AreaSeries(
                         key = "visitors",
@@ -148,7 +188,7 @@ fun ChartPage() {
             )
         }
 
-        ContentPageWithTitle("6. Bar chart — scrollable (24 weeks)") {
+        ContentPageWithTitle("7. Bar chart — scrollable (24 weeks)") {
             val weeks = (1..24).map { "W$it" }
             val visits = listOf(
                 120f, 145f, 132f, 168f, 192f, 174f, 205f, 188f,
@@ -170,7 +210,7 @@ fun ChartPage() {
             )
         }
 
-        ContentPageWithTitle("7. Line chart — scrollable, multi-series (24 weeks)") {
+        ContentPageWithTitle("8. Line chart — scrollable, multi-series (24 weeks), starts at latest") {
             val weeks = (1..24).map { "W$it" }
             val a = listOf(
                 120f, 145f, 132f, 168f, 192f, 174f, 205f, 188f,
@@ -182,6 +222,13 @@ fun ChartPage() {
                 132f, 145f, 128f, 119f, 140f, 158f, 149f, 165f,
                 178f, 168f, 188f, 196f, 182f, 190f, 210f, 220f,
             )
+            val scrollState = rememberScrollState()
+            // maxValue is Int.MAX_VALUE until the first layout; wait for the real one, once per show.
+            LaunchedEffect(scrollState) {
+                scrollState.scrollTo(
+                    snapshotFlow { scrollState.maxValue }.first { it in 1 until Int.MAX_VALUE },
+                )
+            }
             LineChart(
                 modifier = Modifier.fillMaxWidth(),
                 series = listOf(
@@ -201,10 +248,11 @@ fun ChartPage() {
                 chartHeight = 240.dp,
                 scrollable = true,
                 showLegend = true,
+                scrollState = scrollState,
             )
         }
 
-        ContentPageWithTitle("8. Area chart — multiple series") {
+        ContentPageWithTitle("9. Area chart — multiple series") {
             AreaChart(
                 modifier = Modifier.fillMaxWidth(),
                 chartHeight = 240.dp,

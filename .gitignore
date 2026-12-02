@@ -28,3 +28,6 @@ captures
 result
 result-*
 .direnv/
+
+# bv (beads viewer) local config and caches
+.bv/

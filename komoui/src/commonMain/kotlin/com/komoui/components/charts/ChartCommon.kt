@@ -1,8 +1,11 @@
 package com.komoui.components.charts
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -46,11 +55,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -61,11 +74,15 @@ import androidx.compose.ui.unit.sp
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 
 /**
  * A single (x-category, y-value) data point shared by all chart types.
@@ -104,10 +121,16 @@ typealias AreaSeries = ChartSeries
  * @param showY Show y-axis tick labels.
  * @param showHorizontalGrid Draw dashed gridlines at y-ticks.
  * @param showVerticalGrid Draw dashed gridlines at x-categories.
- * @param yTickCount Approximate number of y-ticks (including 0 and max).
- * @param yDomain Optional override for y-axis range. If null, computed from data.
+ * @param yTickCount Target number of y-axis intervals (ticks = intervals + 1). Approximate: the
+ *   step is snapped to 1/2/5 x 10^n, so the actual count can differ.
+ * @param yDomain Optional override for y-axis range. If null, computed from data. When set, the
+ *   domain is used exactly and ticks are nice step multiples inside it.
  * @param xLabelFormatter Transforms raw x labels before rendering.
  * @param yLabelFormatter Transforms numeric y values into tick labels.
+ * @param includeZero When true (default) the computed y domain always contains 0. When false,
+ *   [LineChart] and [AreaChart] fit the data instead (about 5% padding each side, snapped outward to
+ *   nice ticks), so values like 980..1020 use the full height. Ignored by [BarChart], whose bars
+ *   always start at a zero baseline, and when [yDomain] is set.
  */
 @Immutable
 data class ChartAxisOptions(
@@ -118,8 +141,49 @@ data class ChartAxisOptions(
     val yTickCount: Int = 4,
     val yDomain: ClosedFloatingPointRange<Float>? = null,
     val xLabelFormatter: (String) -> String = { it },
-    val yLabelFormatter: (Float) -> String = ::defaultYFormatter,
+    val yLabelFormatter: (Float) -> String = DefaultYLabelFormatter,
+    val includeZero: Boolean = true,
 )
+
+/**
+ * The default [ChartAxisOptions.yLabelFormatter]. A named object (not a function reference) so
+ * [ChartScaffold] can recognise it by identity and use step-aware tick labels ([formatTick]).
+ */
+internal object DefaultYLabelFormatter : (Float) -> String {
+    override fun invoke(v: Float): String = defaultYFormatter(v)
+}
+
+/**
+ * Y-axis tick label for [value] on an axis whose ticks are [step] apart. Uses the same K / M units
+ * as [defaultYFormatter], but drops to a smaller unit when [step] would need more than one decimal
+ * in it, and prints exactly as many decimals as [step] needs, so consecutive ticks never collapse
+ * to the same label (980, 990, 1000, 1010 rather than 980, 990, 1K, 1K). Falls back to
+ * [defaultYFormatter] for a non-positive / non-finite [step].
+ */
+internal fun formatTick(value: Float, step: Double): String {
+    if (!(step > 0.0) || !step.isFinite()) return defaultYFormatter(value)
+    var unit = when {
+        abs(value) >= 1_000_000f -> 1_000_000.0
+        abs(value) >= 1_000f -> 1_000.0
+        else -> 1.0
+    }
+    while (unit > 1.0 && step / unit < 0.0999) unit /= 1_000.0 // 0.0999: slack for float-diff steps
+    val unitStep = step / unit
+    // step is 1/2/5 x 10^n, so its decimal count is -floor(log10); the 1e-6 absorbs float noise.
+    val decimals = (-floor(log10(unitStep) + 1e-6)).toInt().coerceIn(0, 6)
+    var scale = 1L
+    repeat(decimals) { scale *= 10 }
+    val scaled = floor(value / unit * scale + 0.5).toLong()
+    val a = abs(scaled)
+    val frac = (a % scale).toString().padStart(decimals, '0').trimEnd('0')
+    val body = if (frac.isEmpty()) "${a / scale}" else "${a / scale}.$frac"
+    val suffix = when (unit) {
+        1_000_000.0 -> "M"
+        1_000.0 -> "K"
+        else -> ""
+    }
+    return (if (scaled < 0) "-" else "") + body + suffix
+}
 
 internal fun defaultYFormatter(v: Float): String {
     val abs = abs(v)
@@ -131,63 +195,131 @@ internal fun defaultYFormatter(v: Float): String {
     }
 }
 
+/** Rounds half-up to one decimal and prints without trailing ".0" or a "-0" (never scientific). */
 private fun formatCompact(v: Float): String {
-    val rounded = (v * 10f).toInt() / 10f
-    return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
-    else rounded.toString()
+    val tenths = floor(v.toDouble() * 10.0 + 0.5).toLong()
+    val a = abs(tenths)
+    val sign = if (tenths < 0) "-" else ""
+    return if (a % 10 == 0L) "$sign${a / 10}" else "$sign${a / 10}.${a % 10}"
 }
 
 /**
- * Rounds [value] up to a "nice" number of the form 1/2/5 × 10^n.
- * Used to compute a pleasant max for the y-axis.
+ * Y-axis domain plus the tick values to draw on it.
+ *
+ * @property domain Y range the plot maps onto the canvas height.
+ * @property ticks Ascending tick values, all inside [domain].
  */
-internal fun niceCeil(value: Float): Float {
-    if (value <= 0f) return 1f
-    val exp = floor(log10(value.toDouble())).toFloat()
-    val pow10 = 10f.pow(exp)
-    val frac = value / pow10
-    val niceFrac = when {
-        frac <= 1f -> 1f
-        frac <= 2f -> 2f
-        frac <= 5f -> 5f
-        else -> 10f
+@Immutable
+internal data class NiceAxis(
+    val domain: ClosedFloatingPointRange<Float>,
+    val ticks: List<Float>,
+)
+
+/** Slack for `value / step` landing a hair off an integer in floating point. */
+private const val STEP_EPS = 1e-9
+
+/** Fraction of the data span added on each side when the y domain is fitted to the data. */
+private const val FIT_PADDING = 0.05
+
+/**
+ * Picks the 1/2/5 x 10^n step closest (in log scale) to [rawStep], so the tick count stays near
+ * the target instead of always rounding up. Falls back to 1 for non-positive / non-finite input.
+ */
+internal fun niceStep(rawStep: Double): Double {
+    if (!(rawStep > 0.0) || !rawStep.isFinite()) return 1.0
+    val pow10 = 10.0.pow(floor(log10(rawStep)))
+    val f = rawStep / pow10
+    val nice = when {
+        f >= 7.0710678 -> 10.0 // sqrt(50)
+        f >= 3.1622777 -> 5.0 // sqrt(10)
+        f >= 1.4142136 -> 2.0 // sqrt(2)
+        else -> 1.0
     }
-    return niceFrac * pow10
+    return nice * pow10
 }
 
-internal fun computeDomain(
+// Integer index * step: no -0.0, and the same expression gives domain ends and ticks identical floats.
+private fun tickAt(index: Long, step: Double): Float = (index * step).toFloat()
+
+/**
+ * Computes the y domain and "nice" ticks for data spanning [minValue]..[maxValue].
+ *
+ * Without [override] the range includes 0 when [includeZero] is true; otherwise it is the data range
+ * padded by 5% of the span on each side (a zero span pads by 10% of |value|), never crossing 0 when
+ * all data is >= 0 (or all <= 0). A nice step (1/2/5 x 10^n, aiming at [tickCount] intervals) is chosen first, then the domain is
+ * widened to the surrounding step multiples: `floor(min / step) * step .. ceil(max / step) * step`.
+ * With [override] the domain is exactly the override and the ticks are the step multiples that fall
+ * inside it.
+ *
+ * Degenerate input (empty data, all zeros, NaN / infinite values) yields `0..1` in both modes.
+ */
+internal fun niceAxis(
     minValue: Float,
     maxValue: Float,
-    override: ClosedFloatingPointRange<Float>?,
-): ClosedFloatingPointRange<Float> {
-    if (override != null) return override
-    val rawMin = min(0f, minValue)
-    val rawMax = if (maxValue <= 0f) 1f else niceCeil(maxValue)
-    val lo = if (rawMin < 0f) -niceCeil(-rawMin) else 0f
-    return lo..rawMax
-}
+    tickCount: Int,
+    override: ClosedFloatingPointRange<Float>? = null,
+    includeZero: Boolean = true,
+): NiceAxis {
+    val intervals = tickCount.coerceIn(1, 50)
 
-internal fun yTicks(
-    domain: ClosedFloatingPointRange<Float>,
-    count: Int,
-): List<Float> {
-    val span = domain.endInclusive - domain.start
-    if (span <= 0f || count <= 1) return listOf(domain.start, domain.endInclusive)
-    val step = span / count
-    return (0..count).map { domain.start + step * it }
+    if (override != null) {
+        val lo = override.start.toDouble()
+        val hi = override.endInclusive.toDouble()
+        val span = hi - lo
+        if (!(span > 0.0) || !span.isFinite()) return NiceAxis(override, listOf(override.start))
+        val step = niceStep(span / intervals)
+        val first = ceil(lo / step - STEP_EPS).toLong()
+        val last = floor(hi / step + STEP_EPS).toLong()
+        val ticks = (first..last).map { tickAt(it, step) }
+        return NiceAxis(override, ticks.ifEmpty { listOf(override.start, override.endInclusive) })
+    }
+
+    var lo: Double
+    var hi: Double
+    if (includeZero) {
+        lo = min(0f, minValue).toDouble()
+        hi = max(0f, maxValue).toDouble()
+    } else {
+        lo = minValue.toDouble()
+        hi = maxValue.toDouble()
+    }
+    if (!lo.isFinite() || !hi.isFinite()) {
+        lo = 0.0
+        hi = 0.0
+    } else if (!includeZero) {
+        val span = hi - lo
+        val pad = when {
+            span > 0.0 -> span * FIT_PADDING
+            lo != 0.0 -> abs(lo) * 0.1
+            else -> 1.0
+        }
+        // Padding must not push all-non-negative (all-non-positive) data across zero.
+        if (lo >= 0.0) lo = max(lo - pad, 0.0) else lo -= pad
+        if (hi <= 0.0) hi = min(hi + pad, 0.0) else hi += pad
+    }
+    if (hi <= lo) hi = lo + 1.0 // only when lo == hi == 0: all zeros or non-finite input, either mode
+
+    val step = niceStep((hi - lo) / intervals)
+    val first = floor(lo / step + STEP_EPS).toLong()
+    val last = ceil(hi / step - STEP_EPS).toLong()
+    return NiceAxis(
+        domain = tickAt(first, step)..tickAt(last, step),
+        ticks = (first..last).map { tickAt(it, step) },
+    )
 }
 
 /**
  * Holds the inset of the plot area within the canvas — i.e. how much space
- * the axis labels eat at the left and bottom.
+ * the axis labels eat at the left and bottom, plus [top] headroom so the max value's stroke, dot,
+ * value label and the top y-axis label are not clipped at y = 0.
  */
 @Stable
-internal data class PlotInsets(val left: Float, val bottom: Float)
+internal data class PlotInsets(val left: Float, val top: Float, val bottom: Float)
 
 internal fun computePlotRect(canvasSize: Size, insets: PlotInsets): Rect =
     Rect(
         left = insets.left,
-        top = 0f,
+        top = insets.top,
         right = canvasSize.width,
         bottom = canvasSize.height - insets.bottom,
     )
@@ -204,99 +336,175 @@ internal class ChartScrubState {
 internal fun rememberChartScrubState(): ChartScrubState = remember { ChartScrubState() }
 
 /**
- * Modifier that attaches horizontal drag scrubbing: the nearest column is selected once the drag
- * crosses the horizontal touch slop, the selection follows the finger, and release clears it.
- *
- * The gesture is claimed only after a **horizontal** drag is detected, so a vertical-scrolling
- * parent (a chart embedded in a scrollable page — the common case) still receives vertical drags.
- * It remains incompatible with `Modifier.horizontalScroll` (both want the horizontal slop), which
- * is why chart composables disable tooltips in `scrollable` mode.
+ * Column under pixel [x] of a plot starting at [plotLeft] and [plotWidth] wide, split into
+ * [columnCount] equal slots. Clamped to the first / last column outside the plot; null when there is
+ * nothing to pick (no columns or no width).
  */
-internal fun Modifier.chartScrub(
+internal fun columnAt(x: Float, plotLeft: Float, plotWidth: Float, columnCount: Int): Int? {
+    if (columnCount <= 0 || plotWidth <= 0f) return null
+    val rel = ((x - plotLeft) / plotWidth).coerceIn(0f, 1f)
+    return (rel * columnCount).toInt().coerceIn(0, columnCount - 1)
+}
+
+private enum class GestureStart { Tap, Scrub, LongPress, Cancel }
+
+/**
+ * Modifier that attaches tap-to-select and scrub gestures, never consuming before it knows which one
+ * it is, so a scrolling parent (or this chart's own `horizontalScroll`) is never starved.
+ *
+ * - **Tap** (up within the long-press timeout and touch slop): selects the column under the finger
+ *   and keeps it selected after release; tapping the selected column ([selected]) clears it. The
+ *   down event is not consumed.
+ * - **Drag** (only when the chart is not actually [scrolls]): a horizontal drag past slop scrubs: the selection follows
+ *   the finger and release clears it. A vertical drag is left to the parent.
+ * - **Long press then drag** (either mode): scrubs the same way. Everything from the long press until
+ *   release is consumed. While [scrolls], a drag before the long press is not claimed, so it scrolls.
+ *
+ * [scrolls] is whether `horizontalScroll` is really attached (a scrollable chart whose content fits the
+ * viewport does not scroll, so a plain drag scrubs there like in a non-scrollable chart).
+ *
+ * Positions are local to the node this modifier sits on; on the scrolled content box that is content
+ * coordinates, so [plotLeft] / [plotWidth] describe the whole (unscrolled) content.
+ */
+internal fun Modifier.chartGestures(
     columnCount: Int,
     plotLeft: Float,
     plotWidth: Float,
-    onChange: (Int?) -> Unit,
-): Modifier = this.pointerInput(columnCount, plotLeft, plotWidth) {
-    if (columnCount <= 0 || plotWidth <= 0f) return@pointerInput
-    awaitPointerEventScope {
-        while (true) {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                emitScrub(change.position, columnCount, plotLeft, plotWidth, onChange)
-                change.consume()
-            } ?: continue // cancelled or a vertical drag the parent should handle
-            emitScrub(dragStart.position, columnCount, plotLeft, plotWidth, onChange)
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id }
-                if (change == null || change.changedToUp()) {
-                    onChange(null)
-                    change?.consume()
-                    break
-                }
-                if (change.positionChanged()) {
-                    emitScrub(change.position, columnCount, plotLeft, plotWidth, onChange)
-                    change.consume()
+    scrolls: Boolean,
+    selected: () -> Int?,
+    onSelect: (Int?) -> Unit,
+): Modifier = this.pointerInput(columnCount, plotLeft, plotWidth, scrolls) {
+    fun pick(x: Float) = columnAt(x, plotLeft, plotWidth, columnCount)
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val start = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            awaitGestureStart(down, viewConfiguration.touchSlop, scrolls)
+        } ?: GestureStart.LongPress
+        when (start) {
+            GestureStart.Tap -> pick(down.position.x)
+                ?.let { onSelect(if (it == selected()) null else it) }
+            GestureStart.Scrub, GestureStart.LongPress -> {
+                val id = down.id
+                val pos = currentEvent.changes.firstOrNull { it.id == id }?.position ?: down.position
+                try {
+                    onSelect(pick(pos.x))
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == id }
+                        if (change == null || change.changedToUp()) {
+                            change?.consume()
+                            break
+                        }
+                        if (change.positionChanged()) {
+                            onSelect(pick(change.position.x))
+                            change.consume()
+                        }
+                    }
+                } finally {
+                    onSelect(null) // release, or the gesture was cancelled (e.g. the modifier restarted)
                 }
             }
+            GestureStart.Cancel -> Unit
         }
     }
 }
 
-private fun emitScrub(
-    pos: Offset,
-    columnCount: Int,
-    plotLeft: Float,
-    plotWidth: Float,
-    onChange: (Int?) -> Unit,
-) {
-    val rel = ((pos.x - plotLeft) / plotWidth).coerceIn(0f, 1f)
-    val idx = (rel * columnCount).toInt().coerceIn(0, columnCount - 1)
-    onChange(idx)
+/**
+ * Waits (until the caller's long-press timeout cancels it) for the first decisive event after
+ * [down]: an up is a [GestureStart.Tap]; moving past [slop] horizontally is a [GestureStart.Scrub]
+ * (consumed) unless [scrolls]; anything else (vertical drag, consumed by another node, pointer
+ * lost) is [GestureStart.Cancel] and nothing is consumed.
+ */
+private suspend fun AwaitPointerEventScope.awaitGestureStart(
+    down: PointerInputChange,
+    slop: Float,
+    scrolls: Boolean,
+): GestureStart {
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+            ?: return GestureStart.Cancel
+        if (change.isConsumed) return GestureStart.Cancel
+        if (change.changedToUp()) return GestureStart.Tap
+        val delta = change.position - down.position
+        if (delta.getDistance() > slop) {
+            if (scrolls || abs(delta.y) > abs(delta.x)) return GestureStart.Cancel
+            change.consume()
+            return GestureStart.Scrub
+        }
+    }
 }
 
 /**
- * Draws horizontal grid lines, optional vertical grid lines, and tick labels.
+ * Cache phase of the plot's static layer: measures the x labels, picks their stride / positions and
+ * precomputes the grid line coordinates, then returns a draw lambda that only issues draw calls.
+ * Reads no animation or scrub state, so it is rebuilt only when [ChartScaffold]'s `drawWithCache`
+ * block is (size, data, style change).
+ *
+ * Draws horizontal grid lines, optional vertical grid lines and x-axis labels; y-axis labels live in
+ * the pinned canvas ([prepareYAxis]).
  *
  * The caller is responsible for first computing the plot rectangle (i.e. leaving
  * space at the left for y labels and at the bottom for x labels).
  */
-internal fun DrawScope.drawAxesAndGrid(
+internal fun CacheDrawScope.prepareAxesAndGrid(
     plotRect: Rect,
     xLabels: List<String>,
     yTicks: List<Float>,
     domain: ClosedFloatingPointRange<Float>,
-    axisOptions: ChartAxisOptions,
+    showX: Boolean,
+    showHorizontalGrid: Boolean,
+    showVerticalGrid: Boolean,
+    xLabelFormatter: (String) -> String,
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
     gridColor: Color,
     labelColor: Color,
-) {
+): DrawScope.() -> Unit {
     val span = domain.endInclusive - domain.start
-    if (span <= 0f) return
+    if (span <= 0f) return {}
 
     val strokePx = 1.dp.toPx()
-    val gap4 = 4.dp.toPx()
-    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(gap4, gap4))
+    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
 
-    if (axisOptions.showHorizontalGrid) {
-        yTicks.forEach { tick ->
-            val y = plotRect.bottom - ((tick - domain.start) / span) * plotRect.height
+    val hY = if (showHorizontalGrid) {
+        FloatArray(yTicks.size) { plotRect.bottom - ((yTicks[it] - domain.start) / span) * plotRect.height }
+    } else FloatArray(0)
+
+    val slot = if (xLabels.isNotEmpty()) plotRect.width / xLabels.size else 0f
+    val vX = if (showVerticalGrid && xLabels.isNotEmpty()) {
+        FloatArray(xLabels.size) { plotRect.left + slot * (it + 0.5f) }
+    } else FloatArray(0)
+
+    var measuredLabels = emptyList<TextLayoutResult>()
+    var layout = emptyList<Pair<Int, Float>>()
+    if (showX && xLabels.isNotEmpty()) {
+        measuredLabels = xLabels.map { textMeasurer.measure(xLabelFormatter(it), labelStyle) }
+        val stride = xLabelStride(
+            widestLabelPx = measuredLabels.maxOf { it.size.width }.toFloat(),
+            slotWidthPx = slot,
+            minGapPx = 8.dp.toPx(),
+        )
+        layout = xLabelLayout(
+            centers = List(xLabels.size) { plotRect.left + slot * (it + 0.5f) },
+            widths = measuredLabels.map { it.size.width.toFloat() },
+            left = plotRect.left,
+            right = plotRect.right,
+            minGap = 8.dp.toPx(),
+            stride = stride,
+        )
+    }
+    val labelY = plotRect.bottom + 6.dp.toPx()
+
+    return {
+        for (i in hY.indices) {
             drawLine(
                 color = gridColor,
-                start = Offset(plotRect.left, y),
-                end = Offset(plotRect.right, y),
+                start = Offset(plotRect.left, hY[i]),
+                end = Offset(plotRect.right, hY[i]),
                 strokeWidth = strokePx,
-                pathEffect = if (tick == domain.start) null else dashEffect,
+                pathEffect = if (yTicks[i] == domain.start) null else dashEffect,
             )
         }
-    }
-
-    if (axisOptions.showVerticalGrid && xLabels.isNotEmpty()) {
-        val slot = plotRect.width / xLabels.size
-        for (i in xLabels.indices) {
-            val x = plotRect.left + slot * (i + 0.5f)
+        for (x in vX) {
             drawLine(
                 color = gridColor,
                 start = Offset(x, plotRect.top),
@@ -305,52 +513,69 @@ internal fun DrawScope.drawAxesAndGrid(
                 pathEffect = dashEffect,
             )
         }
-    }
-
-    if (axisOptions.showY) {
-        yTicks.forEach { tick ->
-            val y = plotRect.bottom - ((tick - domain.start) / span) * plotRect.height
-            val label = axisOptions.yLabelFormatter(tick)
-            val measured = textMeasurer.measure(label, labelStyle)
-            drawText(
-                textLayoutResult = measured,
-                color = labelColor,
-                topLeft = Offset(
-                    x = plotRect.left - measured.size.width - 4.dp.toPx(),
-                    y = y - measured.size.height / 2f,
-                ),
-            )
-        }
-    }
-
-    if (axisOptions.showX && xLabels.isNotEmpty()) {
-        val slot = plotRect.width / xLabels.size
-        xLabels.forEachIndexed { i, raw ->
-            val centerX = plotRect.left + slot * (i + 0.5f)
-            val label = axisOptions.xLabelFormatter(raw)
-            val measured = textMeasurer.measure(label, labelStyle)
-            drawText(
-                textLayoutResult = measured,
-                color = labelColor,
-                topLeft = Offset(
-                    x = centerX - measured.size.width / 2f,
-                    y = plotRect.bottom + 6.dp.toPx(),
-                ),
-            )
+        for ((i, x) in layout) {
+            drawText(textLayoutResult = measuredLabels[i], color = labelColor, topLeft = Offset(x, labelY))
         }
     }
 }
 
 /**
- * Draws ONLY the y-axis tick labels into a dedicated, pinned canvas to the left
- * of the plot. Used when [ChartScaffold] runs in scrollable mode so the y-axis
- * stays in place while the plot scrolls horizontally.
+ * Picks which x labels to draw (every [stride]th index) and their left x. Each label is centred on
+ * its slot, clamped into [left]..[right], and skipped if clamping pushed it within [minGap] of the
+ * previously drawn label. The last category, when on the stride, wins: it evicts earlier labels
+ * it would collide with. Returns index to left-x pairs in ascending index order.
+ */
+internal fun xLabelLayout(
+    centers: List<Float>,
+    widths: List<Float>,
+    left: Float,
+    right: Float,
+    minGap: Float,
+    stride: Int,
+): List<Pair<Int, Float>> {
+    val drawn = ArrayList<Pair<Int, Float>>()
+    for (i in centers.indices step stride.coerceAtLeast(1)) {
+        val x = clampLabelLeft(centers[i], widths[i], left, right)
+        fun collides() = drawn.lastOrNull()?.let { (j, px) -> x < px + widths[j] + minGap } == true
+        if (i == centers.lastIndex) {
+            while (collides()) drawn.removeAt(drawn.lastIndex)
+        } else if (collides()) {
+            continue
+        }
+        drawn.add(i to x)
+    }
+    return drawn
+}
+
+/**
+ * Smallest N such that drawing every Nth x label leaves at least [minGapPx] between the widest
+ * label and its neighbour, given each label owns a [slotWidthPx]-wide slot. Always >= 1.
+ */
+internal fun xLabelStride(widestLabelPx: Float, slotWidthPx: Float, minGapPx: Float): Int {
+    if (!(slotWidthPx > 0f) || !widestLabelPx.isFinite()) return 1
+    // The epsilon keeps an exact fit (e.g. 42 + 8 in 10px slots) from rounding up to the next stride.
+    return ceil((widestLabelPx + minGapPx) / slotWidthPx - 1e-4f).toInt().coerceAtLeast(1)
+}
+
+/**
+ * Left x for a label of [labelWidth] centred on [centerX], shifted to stay inside
+ * [left]..[right]. A label wider than the plot is pinned to [left].
+ */
+internal fun clampLabelLeft(centerX: Float, labelWidth: Float, left: Float, right: Float): Float {
+    if (labelWidth >= right - left) return left
+    return (centerX - labelWidth / 2f).coerceIn(left, right - labelWidth)
+}
+
+/**
+ * Cache phase of the pinned y-axis canvas: measures every tick label once and returns a draw lambda
+ * that only draws them. Used when [ChartScaffold] shows the y-axis separately from the (possibly
+ * scrolling) plot.
  *
  * @param yAxisRect The drawable area of the y-axis canvas, excluding the
  *   x-axis label strip at the bottom. Use [computePlotRect] with the y-axis
  *   canvas size and the same bottom inset used by the plot.
  */
-internal fun DrawScope.drawYAxisOnly(
+internal fun CacheDrawScope.prepareYAxis(
     yAxisRect: Rect,
     yTicks: List<Float>,
     domain: ClosedFloatingPointRange<Float>,
@@ -358,85 +583,227 @@ internal fun DrawScope.drawYAxisOnly(
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
     labelColor: Color,
-) {
+): DrawScope.() -> Unit {
     val span = domain.endInclusive - domain.start
-    if (span <= 0f) return
-    yTicks.forEach { tick ->
+    if (span <= 0f) return {}
+    val gap = 4.dp.toPx()
+    val labels = yTicks.map { tick ->
         val y = yAxisRect.bottom - ((tick - domain.start) / span) * yAxisRect.height
-        val label = yLabelFormatter(tick)
-        val measured = textMeasurer.measure(label, labelStyle)
-        drawText(
-            textLayoutResult = measured,
-            color = labelColor,
-            topLeft = Offset(
-                x = yAxisRect.right - measured.size.width - 4.dp.toPx(),
-                y = y - measured.size.height / 2f,
-            ),
+        val measured = textMeasurer.measure(yLabelFormatter(tick), labelStyle)
+        measured to Offset(yAxisRect.right - measured.size.width - gap, y - measured.size.height / 2f)
+    }
+    return {
+        for ((measured, topLeft) in labels) {
+            drawText(textLayoutResult = measured, color = labelColor, topLeft = topLeft)
+        }
+    }
+}
+
+/**
+ * Cache phase of the scrub indicator: builds the dash effect and stroke width once and returns a
+ * draw lambda taking the active column, so a scrub frame only issues one `drawLine`.
+ */
+internal fun CacheDrawScope.prepareScrubIndicator(
+    plotRect: Rect,
+    columnCount: Int,
+    color: Color,
+): DrawScope.(Int) -> Unit {
+    if (columnCount <= 0) return {}
+    val slot = plotRect.width / columnCount
+    val dash = 3.dp.toPx()
+    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
+    val strokePx = 1.dp.toPx()
+    return { activeIndex ->
+        val x = plotRect.left + slot * (activeIndex + 0.5f)
+        drawLine(
+            color = color,
+            start = Offset(x, plotRect.top),
+            end = Offset(x, plotRect.bottom),
+            strokeWidth = strokePx,
+            pathEffect = dashEffect,
         )
     }
 }
 
 /**
- * Draws a vertical indicator line at the scrub column.
+ * Screen-reader summary for a chart: per series its label with min, max and latest value, where
+ * latest is the last point and carries its x label. Values go through [format] (pass
+ * `axisOptions.yLabelFormatter`, the tooltip's formatter) so spoken values match the screen.
+ * The chart itself is a silent Canvas; apply this via `semantics { contentDescription = ... }` on the
+ * chart root. Compute it under `remember`, not per composition: it scans every point.
+ * Like the charts, it counts only the first series' number of points per series; extra points in a
+ * longer series are not drawn and are left out of min, max and latest.
+ *
+ * Example: `Chart, 2 series. Revenue: min 10, max 214, latest 214 (Jun). Costs: no data`.
+ * No series gives `Chart, no data`; a series without points gives `<label>: no data`.
  */
-internal fun DrawScope.drawScrubIndicator(
-    plotRect: Rect,
-    columnCount: Int,
-    activeIndex: Int,
-    color: Color,
-) {
-    if (columnCount <= 0) return
-    val slot = plotRect.width / columnCount
-    val x = plotRect.left + slot * (activeIndex + 0.5f)
-    val dash = 3.dp.toPx()
-    drawLine(
-        color = color,
-        start = Offset(x, plotRect.top),
-        end = Offset(x, plotRect.bottom),
-        strokeWidth = 1.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
-    )
+internal fun chartSemanticsLabel(series: List<ChartSeries>, format: (Float) -> String): String {
+    if (series.isEmpty()) return "Chart, no data"
+    // The charts draw only the first series' column count; later points are never shown.
+    val columns = series.first().points.size
+    return series.joinToString(prefix = "Chart, ${series.size} series. ", separator = ". ") { s ->
+        val points = s.points.take(columns)
+        val last = points.lastOrNull()
+        if (last == null) {
+            "${s.label}: no data"
+        } else {
+            val min = points.minOf { it.y }
+            val max = points.maxOf { it.y }
+            "${s.label}: min ${format(min)}, max ${format(max)}, latest ${format(last.y)} (${last.x})"
+        }
+    }
 }
 
 /**
- * Screen-reader summary for a chart (series labels + points-per-series). The chart itself is a
- * silent Canvas; apply this via `semantics { contentDescription = ... }` on the chart root.
- * See issue shadcn-ui-kmp-mjl.3.
+ * Per-point linear interpolation from [from] to [to] at [t] (0 = [from]'s values, 1 = [to]). The
+ * result has [to]'s structure, key / label / color and x labels. Series match by key and points by
+ * index; a series or point with no counterpart in [from] keeps its [to] value, and series only in
+ * [from] are dropped.
  */
-internal fun chartSemanticsLabel(seriesLabels: List<String>, pointCount: Int): String =
-    buildString {
-        append("Chart, ")
-        append(seriesLabels.size)
-        append(" series (")
-        append(seriesLabels.joinToString(", "))
-        append("), ")
-        append(pointCount)
-        append(" data points each")
+internal fun lerpSeries(from: List<ChartSeries>, to: List<ChartSeries>, t: Float): List<ChartSeries> {
+    if (t >= 1f) return to
+    val fromByKey = from.associateBy { it.key }
+    return to.map { s ->
+        val prev = fromByKey[s.key] ?: return@map s
+        s.copy(
+            points = s.points.mapIndexed { i, p ->
+                val q = prev.points.getOrNull(i) ?: return@mapIndexed p
+                p.copy(y = q.y + (p.y - q.y) * t)
+            }
+        )
     }
+}
 
 /**
- * Per-frame plot geometry handed to a chart's draw lambda by [ChartScaffold].
+ * One data change as [ChartScaffold] shows it: [from] is what was on screen when [target] became the
+ * data, and [morph] runs 0 to 1 between them (it starts at 1 when nothing should animate).
+ */
+private class SeriesTransition(
+    val from: List<ChartSeries>,
+    val target: List<ChartSeries>,
+    val morph: Animatable<Float, AnimationVector1D>,
+) {
+    /** The values on screen right now: [from] to [target] at the current [morph] value. */
+    fun current(): List<ChartSeries> = lerpSeries(from, target, morph.value)
+}
+
+/** Remembers the latest [SeriesTransition] so the next one can start from what it displays. */
+private class SeriesTransitionHolder {
+    var last: SeriesTransition? = null
+}
+
+/**
+ * Plot geometry handed to a chart's prepare phase by [ChartScaffold]. Rebuilt when the canvas size,
+ * data or style change, and every frame while a data morph runs, never otherwise.
  *
- * @property progress Animation progress in `0f..1f` (reveal / grow-in).
- * @property scrubIndex Active scrub column, or null when not scrubbing.
+ * @property series The series to draw: the interpolated values while morphing, else the data itself.
+ *   Same structure (series, points) as the data passed to [ChartScaffold].
  */
 @Immutable
-internal class ChartPlotScope(
+internal class ChartPlotGeometry(
     val plotRect: Rect,
     val domain: ClosedFloatingPointRange<Float>,
     val span: Float,
     val columnCount: Int,
     val slotWidth: Float,
-    val progress: Float,
-    val scrubIndex: Int?,
-)
+    val series: List<ChartSeries>,
+) {
+    /** Canvas y coordinate of [value] on the plot's domain (not clamped to the plot). */
+    fun yFor(value: Float): Float = plotRect.bottom - ((value - domain.start) / span) * plotRect.height
+
+    /** Canvas position of each value, one per column starting at column 0 (the point of column i is `values[i]`). */
+    fun positions(values: List<Float>): List<Offset> =
+        values.mapIndexed { i, v -> Offset(plotRect.left + slotWidth * (i + 0.5f), yFor(v)) }
+}
+
+/**
+ * Draws the scrub dot (series-coloured ring plus [innerColor] fill) of every series that has a point
+ * at column [index]. Shared by line and area charts.
+ */
+internal fun DrawScope.drawScrubDots(
+    geometry: ChartPlotGeometry,
+    series: List<ChartSeries>,
+    index: Int,
+    dotPx: Float,
+    innerColor: Color,
+) {
+    for (s in series) {
+        val p = s.points.getOrNull(index) ?: continue
+        val center = Offset(geometry.plotRect.left + geometry.slotWidth * (index + 0.5f), geometry.yFor(p.y))
+        drawCircle(color = s.color, radius = dotPx + 1.5f, center = center)
+        drawCircle(color = innerColor, radius = dotPx, center = center)
+    }
+}
+
+/**
+ * [ChartScaffold]'s `prepareOverlay` for line and area charts: draws the scrub dots of the displayed
+ * ([ChartPlotGeometry.series]) values at the active column. Cheap, so it is rebuilt per overlay-cache
+ * rebuild instead of being shared with the series layer.
+ */
+internal fun scrubDotsOverlay(dotPx: Float, innerColor: Color): (ChartPlotGeometry) -> (DrawScope.(Int) -> Unit) =
+    { geo ->
+        val draw: DrawScope.(Int) -> Unit = { index -> drawScrubDots(geo, geo.series, index, dotPx, innerColor) }
+        draw
+    }
+
+/** Geometry for [size], or null when there is nothing to draw (no columns / series, or a zero-height domain). */
+private fun plotGeometryOrNull(
+    size: Size,
+    insets: PlotInsets,
+    domain: ClosedFloatingPointRange<Float>,
+    columnCount: Int,
+    series: List<ChartSeries>,
+): ChartPlotGeometry? {
+    val span = domain.endInclusive - domain.start
+    if (columnCount <= 0 || series.isEmpty() || span <= 0f) return null
+    val plotRect = computePlotRect(size, insets)
+    return ChartPlotGeometry(
+        plotRect = plotRect,
+        domain = domain,
+        span = span,
+        columnCount = columnCount,
+        slotWidth = plotRect.width / columnCount,
+        series = series,
+    )
+}
 
 /**
  * Shared chart scaffold behind [BarChart], [LineChart] and [AreaChart]. Owns the pinned y-axis,
- * horizontal-scroll wiring, drag-scrub gesture, axes/grid, scrub indicator, tooltip and legend;
- * the caller supplies only [drawPlot], which draws the bars / line / area for one frame.
+ * horizontal-scroll wiring, tap / scrub gestures ([chartGestures]), axes/grid, scrub indicator, tooltip and legend.
  *
- * Domain and tick computation is remembered on the data (not on the whole [axisOptions], whose
+ * Drawing is split in three layers so animation and scrubbing stay cheap, each with its own `graphicsLayer`:
+ *  - a static layer (grid + x labels) and the pinned y-axis, each a `drawWithCache` whose cache block
+ *    measures text and builds geometry and whose draw block reads no animation / scrub state;
+ *  - a series layer whose cache block calls [preparePlot] once per size / data / style change (the
+ *    chart builds its paths, brushes and bar rects there) and returns the draw lambda taking the intro
+ *    progress. It never reads `scrub.index`, so scrubbing doesn't re-record bars / paths;
+ *  - a scrub overlay layer that is the only reader of `scrub.index`: the indicator line, then (when
+ *    [prepareOverlay] is given) the chart's scrub dots. Its cache block builds the geometry itself
+ *    from the same inputs as the series layer (no shared mutable state, so it can't go stale) and
+ *    (with dots) reads the morph value too, so the dots follow the displayed values while a data morph runs.
+ *
+ * Data updates: the intro (reveal / grow-in, `progress`) runs once, on the first data. A later
+ * change of [series] tweens every value from the one displayed to the new one (matched by series key,
+ * then point index) over [animationDurationMillis], interrupted transitions continuing from where
+ * they were. The transition is set up in composition, so the frame that first shows new data already
+ * draws the old values. The y domain, ticks and tooltip use the new data at once; [ChartPlotGeometry.series]
+ * carries the interpolated values to [preparePlot] and [prepareOverlay]. With [animate] false values snap.
+ *
+ * Cache invalidation: `drawWithCache` rebuilds on size change and when state read in the cache block
+ * changes, and its modifier element is equal only for the same lambda instance. The static and y-axis
+ * cache blocks read no state; the series and overlay ones read only the transition's morph value, so they rebuild
+ * every frame while a data morph runs and otherwise only when its captures change. Those captures are
+ * plain values, and the Compose compiler (strong skipping, the default) memoizes the lambdas keyed on
+ * exactly them. So a change to series,
+ * domain / ticks, axis options, theme colours, label style, density, insets, [preparePlot] or [prepareOverlay] yields a
+ * new lambda and a rebuild, while unrelated recompositions (e.g. the tooltip following the scrub) keep
+ * the cache.
+ *
+ * [scrollState] is owned by the caller so it survives [scrollable] / width changes; it drives the
+ * horizontal scroll and the tooltip's visible bounds.
+ *
+ * [forceZeroBaseline] makes the domain include 0 regardless of [ChartAxisOptions.includeZero]
+ * (bars). Domain and tick computation is remembered on the data (not on the whole [axisOptions], whose
  * formatter lambdas defeat data-class equality), so scrubbing doesn't recompute them every frame.
  */
 @Composable
@@ -449,9 +816,13 @@ internal fun ChartScaffold(
     chartHeight: Dp,
     scrollable: Boolean,
     minColumnWidth: Dp,
+    scrollState: ScrollState,
     animate: Boolean,
     animationDurationMillis: Int,
-    drawPlot: DrawScope.(ChartPlotScope) -> Unit,
+    topInset: Dp,
+    forceZeroBaseline: Boolean,
+    prepareOverlay: ((ChartPlotGeometry) -> (DrawScope.(Int) -> Unit))? = null,
+    preparePlot: CacheDrawScope.(ChartPlotGeometry) -> (DrawScope.(Float) -> Unit),
 ) {
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = chartLabelStyle()
@@ -462,54 +833,114 @@ internal fun ChartScaffold(
     val xLabels = remember(series) { series.firstOrNull()?.points?.map { it.x } ?: emptyList() }
     val columnCount = xLabels.size
 
-    val domain = remember(series, axisOptions.yDomain) {
+    val includeZero = axisOptions.includeZero || forceZeroBaseline
+    val axis = remember(series, axisOptions.yDomain, axisOptions.yTickCount, includeZero) {
         val allValues = series.flatMap { s -> s.points.map { it.y } }
-        computeDomain(allValues.minOrNull() ?: 0f, allValues.maxOrNull() ?: 1f, axisOptions.yDomain)
+        niceAxis(
+            allValues.minOrNull() ?: 0f,
+            allValues.maxOrNull() ?: 0f,
+            axisOptions.yTickCount,
+            axisOptions.yDomain,
+            includeZero,
+        )
     }
-    val ticks = remember(domain, axisOptions.yTickCount) { yTicks(domain, axisOptions.yTickCount) }
+    val domain = axis.domain
+    val ticks = axis.ticks
+    // The default formatter gets step-aware tick labels; a custom one is used unchanged.
+    val yTickFormatter = remember(axisOptions.yLabelFormatter, ticks) {
+        val formatter = axisOptions.yLabelFormatter
+        if (formatter === DefaultYLabelFormatter && ticks.size >= 2) {
+            val step = (ticks[1] - ticks[0]).toDouble()
+            val tickLabel: (Float) -> String = { formatTick(it, step) }
+            tickLabel
+        } else formatter
+    }
 
     val density = LocalDensity.current
     val insets = AxisInsetsDp()
     val yAxisWidthDp = if (axisOptions.showY) insets.left else 0.dp
     val bottomInsetPx = with(density) { (if (axisOptions.showX) insets.bottom else 0.dp).toPx() }
+    val labelHeightPx = remember(textMeasurer, labelStyle, density) {
+        textMeasurer.measure("0", labelStyle).size.height
+    }
+    // The top y label is centred on the top tick, so it needs half its (font-scaled) height.
+    val topPx = with(density) { topInset.toPx() }
+        .let { if (axisOptions.showY) max(it, labelHeightPx / 2f) else it }
+    val plotInsets = PlotInsets(0f, topPx, bottomInsetPx)
 
+    // Intro (reveal / grow-in): once, when the first data arrives. Not keyed on the series, so a data
+    // change mid-intro doesn't cancel it.
     val progress = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(series, animate) {
-        if (animate) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(durationMillis = animationDurationMillis))
-        } else {
+    val hasData = series.any { it.points.isNotEmpty() }
+    LaunchedEffect(hasData, animate) {
+        if (!animate) {
             progress.snapTo(1f)
+        } else if (hasData && progress.value < 1f) {
+            progress.animateTo(1f, tween(durationMillis = animationDurationMillis))
+        }
+    }
+
+    // Data changes: created in composition (not in an effect) so the very frame that shows the new
+    // series already starts at `from` instead of flashing the new values. `from` is what the previous
+    // transition displays right now, so an interrupted morph continues from where it was. The first
+    // data, a change with animate off, and an equal list (same remember key) don't animate.
+    val transitionHolder = remember { SeriesTransitionHolder() }
+    val transition = remember(series) {
+        val previous = transitionHolder.last
+        if (animate && previous != null && previous.target.any { it.points.isNotEmpty() }) {
+            // withoutReadObservation: the morph value must not subscribe composition to every frame.
+            SeriesTransition(Snapshot.withoutReadObservation { previous.current() }, series, Animatable(0f))
+        } else {
+            SeriesTransition(series, series, Animatable(1f))
+        }
+    }
+    // Committed only with the composition, so an abandoned one can't leave `last` on a never-shown transition.
+    SideEffect { transitionHolder.last = transition }
+    LaunchedEffect(transition, animate) {
+        if (!animate) {
+            transition.morph.snapTo(1f)
+        } else if (transition.morph.value < 1f) {
+            transition.morph.animateTo(1f, tween(durationMillis = animationDurationMillis, easing = FastOutSlowInEasing))
         }
     }
 
     val scrub = rememberChartScrubState()
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val effectiveShowTooltip = showTooltip && !scrollable
-    val plotAxisOptions = remember(axisOptions) { axisOptions.copy(showY = false) }
+    // A selection can outlive its column (data shrank) or its tooltip (showTooltip turned off).
+    SideEffect {
+        val idx = scrub.index
+        if (idx != null && (!showTooltip || idx >= columnCount)) scrub.index = null
+    }
+    val showXLabels = axisOptions.showX
+    val showHorizontalGrid = axisOptions.showHorizontalGrid
+    val showVerticalGrid = axisOptions.showVerticalGrid
+    val xLabelFormatter = axisOptions.xLabelFormatter
 
+    // Not recomputed per scrub frame: the tooltip recomposes this scaffold on every frame.
+    val a11yLabel = remember(series, axisOptions.yLabelFormatter) {
+        chartSemanticsLabel(series, axisOptions.yLabelFormatter)
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
-                contentDescription =
-                    chartSemanticsLabel(series.map { it.label }, series.firstOrNull()?.points?.size ?: 0)
-            }
+            .semantics(mergeDescendants = true) { contentDescription = a11yLabel }
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(chartHeight)) {
             if (axisOptions.showY) {
-                Canvas(modifier = Modifier.width(yAxisWidthDp).fillMaxHeight()) {
-                    val yAxisRect = computePlotRect(size, PlotInsets(0f, bottomInsetPx))
-                    drawYAxisOnly(
-                        yAxisRect = yAxisRect,
-                        yTicks = ticks,
-                        domain = domain,
-                        yLabelFormatter = axisOptions.yLabelFormatter,
-                        textMeasurer = textMeasurer,
-                        labelStyle = labelStyle,
-                        labelColor = labelColor,
-                    )
-                }
+                Spacer(
+                    modifier = Modifier.width(yAxisWidthDp).fillMaxHeight().graphicsLayer().drawWithCache {
+                        val draw = prepareYAxis(
+                            yAxisRect = computePlotRect(size, plotInsets),
+                            yTicks = ticks,
+                            domain = domain,
+                            yLabelFormatter = yTickFormatter,
+                            textMeasurer = textMeasurer,
+                            labelStyle = labelStyle,
+                            labelColor = labelColor,
+                        )
+                        onDrawBehind(draw)
+                    },
+                )
             }
 
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -519,87 +950,110 @@ internal fun ChartScaffold(
                 val needsScroll = scrollable && contentWidthDp > viewportDp
 
                 val scrollMod = if (needsScroll) {
-                    Modifier.horizontalScroll(rememberScrollState())
+                    Modifier.horizontalScroll(scrollState)
                 } else Modifier
 
                 Box(modifier = Modifier.fillMaxSize().then(scrollMod)) {
-                    val gestureMod = if (effectiveShowTooltip && columnCount > 0) {
-                        Modifier.chartScrub(
+                    // Sits on the content box, so pointer positions are already content coordinates when scrolled.
+                    val gestureMod = if (showTooltip && columnCount > 0) {
+                        Modifier.chartGestures(
                             columnCount = columnCount,
                             plotLeft = 0f,
                             plotWidth = canvasSize.width.toFloat(),
+                            scrolls = needsScroll,
+                            selected = { scrub.index },
                         ) { idx -> scrub.index = idx }
                     } else Modifier
 
-                    Canvas(
+                    Box(
                         modifier = Modifier
                             .width(contentWidthDp)
                             .fillMaxHeight()
                             .onSizeChanged { canvasSize = it }
                             .then(gestureMod),
                     ) {
-                        val plotRect = computePlotRect(size, PlotInsets(0f, bottomInsetPx))
-
-                        drawAxesAndGrid(
-                            plotRect = plotRect,
-                            xLabels = xLabels,
-                            yTicks = ticks,
-                            domain = domain,
-                            axisOptions = plotAxisOptions,
-                            textMeasurer = textMeasurer,
-                            labelStyle = labelStyle,
-                            gridColor = gridColor,
-                            labelColor = labelColor,
+                        // Static layer: graphicsLayer gives it its own render layer, so draw invalidations of the
+                        // dynamic layer below don't re-record or replay the grid and x labels.
+                        Spacer(
+                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                                val plotRect = computePlotRect(size, plotInsets)
+                                val draw = prepareAxesAndGrid(
+                                    plotRect = plotRect,
+                                    xLabels = xLabels,
+                                    yTicks = ticks,
+                                    domain = domain,
+                                    showX = showXLabels,
+                                    showHorizontalGrid = showHorizontalGrid,
+                                    showVerticalGrid = showVerticalGrid,
+                                    xLabelFormatter = xLabelFormatter,
+                                    textMeasurer = textMeasurer,
+                                    labelStyle = labelStyle,
+                                    gridColor = gridColor,
+                                    labelColor = labelColor,
+                                )
+                                onDrawBehind(draw)
+                            },
                         )
 
-                        if (columnCount == 0 || series.isEmpty()) return@Canvas
-                        val span = domain.endInclusive - domain.start
-                        if (span <= 0f) return@Canvas
-                        val slotWidth = plotRect.width / columnCount
-
-                        drawPlot(
-                            ChartPlotScope(
-                                plotRect = plotRect,
-                                domain = domain,
-                                span = span,
-                                columnCount = columnCount,
-                                slotWidth = slotWidth,
-                                progress = progress.value,
-                                scrubIndex = scrub.index,
-                            )
-                        )
-
-                        scrub.index?.let { idx ->
-                            drawScrubIndicator(plotRect, columnCount, idx, indicatorColor)
-                        }
-                    }
-
-                    val activeIdx = scrub.index
-                    if (effectiveShowTooltip && activeIdx != null && activeIdx in 0 until columnCount) {
-                        val slotWidthPx = canvasSize.width.toFloat() / columnCount
-                        val centerX = slotWidthPx * (activeIdx + 0.5f)
-                        val title = xLabels.getOrNull(activeIdx).orEmpty()
-                        val entries = series.mapNotNull { s ->
-                            val p = s.points.getOrNull(activeIdx) ?: return@mapNotNull null
-                            TooltipEntry(s.label, axisOptions.yLabelFormatter(p.y), s.color)
-                        }
-                        // Flip the tooltip to the left of the scrub line for right-half columns so
-                        // it doesn't clip off the right edge.
-                        if (centerX > canvasSize.width / 2f) {
-                            val endDp = with(density) { (canvasSize.width - centerX).toDp() }
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                contentAlignment = Alignment.TopEnd,
-                            ) {
-                                Box(modifier = Modifier.padding(end = endDp + 8.dp)) {
-                                    ChartTooltip(title = title, entries = entries)
+                        // Series layer: geometry is prepared in the cache block; only the returned lambda runs
+                        // per frame and it reads only progress, never scrub.index. Its own graphicsLayer
+                        // confines the per-frame re-record to this layer.
+                        Spacer(
+                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                                // morph.value is read here (cache block) so the geometry rebuilds each frame only while morphing.
+                                val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, transition.current())
+                                val seriesDraw = geo?.let { preparePlot(it) }
+                                onDrawBehind {
+                                    seriesDraw?.invoke(this, progress.value)
                                 }
+                            },
+                        )
+
+                        // Scrub overlay layer, above the series: the only reader of scrub.index, so a scrub
+                        // frame re-records just this layer (one dashed line plus the dots).
+                        Spacer(
+                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                                // Displayed values (and the per-frame rebuild while morphing) only matter to the dots.
+                                val shown = if (prepareOverlay != null) transition.current() else series
+                                val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, shown)
+                                val drawIndicator = geo?.let { prepareScrubIndicator(it.plotRect, columnCount, indicatorColor) }
+                                val drawOverlay = geo?.let { prepareOverlay?.invoke(it) }
+                                onDrawBehind {
+                                    if (drawIndicator == null) return@onDrawBehind
+                                    val scrubIndex = scrub.index?.takeIf { it < columnCount } ?: return@onDrawBehind
+                                    drawIndicator(scrubIndex)
+                                    drawOverlay?.invoke(this, scrubIndex)
+                                }
+                            },
+                        )
+
+                        // Inside the content box, so placement works in content coordinates; the bounds lambda
+                        // (read at layout time only) gives the visible part of it.
+                        val activeIdx = scrub.index
+                        if (showTooltip && activeIdx != null && activeIdx in 0 until columnCount) {
+                            val slotWidthPx = canvasSize.width.toFloat() / columnCount
+                            val title = xLabels.getOrNull(activeIdx).orEmpty()
+                            val entries = series.mapNotNull { s ->
+                                val p = s.points.getOrNull(activeIdx) ?: return@mapNotNull null
+                                TooltipEntry(s.label, axisOptions.yLabelFormatter(p.y), s.color)
                             }
-                        } else {
-                            val xDp = with(density) { centerX.toDp() }
-                            Box(modifier = Modifier.padding(start = xDp + 8.dp, top = 8.dp)) {
-                                ChartTooltip(title = title, entries = entries)
-                            }
+                            val viewportPx = with(density) { viewportDp.toPx() }
+                            ChartTooltip(
+                                title = title,
+                                entries = entries,
+                                modifier = Modifier.chartTooltipPlacement(
+                                    anchorX = slotWidthPx * (activeIdx + 0.5f),
+                                    gapPx = with(density) { 8.dp.toPx() },
+                                    topPx = with(density) { 8.dp.toPx() },
+                                    animate = animate,
+                                    bounds = {
+                                        if (needsScroll) {
+                                            val left = scrollState.value.toFloat()
+                                            left..(left + viewportPx)
+                                        } else 0f..canvasSize.width.toFloat()
+                                    },
+                                ),
+                            )
                         }
                     }
                 }
@@ -608,6 +1062,88 @@ internal fun ChartScaffold(
 
         if (showLegend) {
             ChartLegend(items = series.map { it.label to it.color })
+        }
+    }
+}
+
+/**
+ * Left edge for a tooltip of [tooltipWidth] next to a scrub line at [anchorX], within
+ * [boundsLeft]..[boundsRight] (all in the same coordinate space). Prefers the right of the line
+ * (after [gapPx]), goes to the left when the right side would overflow, and is clamped into the
+ * bounds when neither side fits (a tooltip wider than the bounds pins to [boundsLeft]).
+ */
+internal fun tooltipX(
+    anchorX: Float,
+    tooltipWidth: Float,
+    gapPx: Float,
+    boundsLeft: Float,
+    boundsRight: Float,
+): Float {
+    val maxX = boundsRight - tooltipWidth
+    val x = if (anchorX + gapPx <= maxX) anchorX + gapPx else anchorX - gapPx - tooltipWidth
+    return x.coerceIn(boundsLeft, max(boundsLeft, maxX))
+}
+
+/**
+ * Animated x of one tooltip. [target] and [anchor] are written at layout time and only observed by
+ * [snapshotFlow]; [appliedAnchor] is the anchor the animation last followed.
+ */
+private class TooltipPlacementState {
+    var target by mutableFloatStateOf(Float.NaN)
+    var anchor = Float.NaN
+    var appliedAnchor = Float.NaN
+    var primed = false
+    val x = Animatable(0f)
+}
+
+/**
+ * Places a [ChartTooltip] by its measured width via [tooltipX], clamped to [bounds] (the visible
+ * range in the parent's coordinates, e.g. the scroll viewport), [topPx] below the top.
+ *
+ * The final x is animated (not the anchor), so a side flip glides instead of jumping. Only a column
+ * change ([anchorX] differs) animates; the first placement and a target that moved with the same
+ * anchor (scroll bounds or width changed) snap, so scrolling never makes it drift. The animated x and everything [bounds] reads are read only in the layout
+ * lambda, so frames of the animation or of a scroll relayout this node and never recompose. The
+ * animated value is re-clamped to [bounds] at placement, so it can never clip, even mid-scroll.
+ */
+@Composable
+internal fun Modifier.chartTooltipPlacement(
+    anchorX: Float,
+    gapPx: Float,
+    topPx: Float,
+    animate: Boolean,
+    bounds: () -> ClosedFloatingPointRange<Float>,
+): Modifier {
+    val state = remember { TooltipPlacementState() }
+    LaunchedEffect(state, animate) {
+        snapshotFlow { state.target }.filter { !it.isNaN() }.collectLatest { target ->
+            val anchor = state.anchor
+            if (animate && state.primed && anchor != state.appliedAnchor) {
+                state.appliedAnchor = anchor
+                state.x.animateTo(target, spring(visibilityThreshold = 0.5f))
+            } else {
+                state.appliedAnchor = anchor
+                state.x.snapTo(target)
+                state.primed = true
+            }
+        }
+    }
+    return layout { measurable, constraints ->
+        val range = bounds()
+        // Cap at the visible width so a tooltip wider than the viewport wraps instead of clipping.
+        val maxWidth = min(constraints.maxWidth.toFloat(), range.endInclusive - range.start).toInt().coerceAtLeast(0)
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth, minHeight = 0))
+        val width = placeable.width.toFloat()
+        val target = tooltipX(anchorX, width, gapPx, range.start, range.endInclusive)
+        state.anchor = anchorX
+        state.target = target
+        // Until the first snap the animated x is stale, so the first frame uses the target directly.
+        val x = if (state.primed) {
+            state.x.value.coerceIn(range.start, max(range.start, range.endInclusive - width))
+        } else target
+        val top = topPx.roundToInt()
+        layout(constraints.maxWidth, placeable.height + top) {
+            placeable.place(x.roundToInt(), top)
         }
     }
 }
@@ -713,3 +1249,13 @@ internal fun chartLabelStyle(): TextStyle = MaterialTheme.typography.labelSmall.
 
 /** Default insets reserved for axis labels (in pixels). */
 internal data class AxisInsetsDp(val left: Dp = 36.dp, val bottom: Dp = 22.dp)
+
+/** Baseline top inset; [ChartScaffold] raises it to half the measured y-label height when needed. */
+internal val ChartBaseTopInset = 8.dp
+
+/** Radius of the scrub dot drawn by line and area charts (a 1.5px ring is added outside it). */
+internal val ChartDotRadius = 3.dp
+
+/** Top inset keeping a max-valued line's stroke and scrub dot (plus ring) on canvas. */
+internal fun lineChartTopInset(strokeWidth: Dp): Dp =
+    maxOf(ChartBaseTopInset, strokeWidth / 2 + ChartDotRadius + 2.dp) // 2.dp > 1.5px ring

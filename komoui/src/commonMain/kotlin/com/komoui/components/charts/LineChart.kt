@@ -1,32 +1,48 @@
 package com.komoui.components.charts
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.styles
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.sign
 
 /**
  * Line chart supporting one or more series.
  *
- * When [smooth] is true points are connected with cubic Bézier segments
- * (Catmull-Rom to Bézier conversion). When false, straight line segments
- * are drawn between points.
+ * When [smooth] is true points are connected with monotone cubic Bézier
+ * segments, so the curve never overshoots the data range. When false,
+ * straight line segments are drawn between points.
  *
  * When [scrollable] is true the plot area scrolls horizontally and each
  * x-category is given at least [minColumnWidth] of space. The y-axis labels
- * stay pinned on the left. Drag-scrub tooltips are force-disabled in this mode.
+ * stay pinned on the left. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
+ * (a plain drag scrolls).
+ *
+ * [scrollState] is used only when [scrollable] is true and the content is wider than the viewport.
+ * Pass your own to control scrolling, e.g. to start at the latest point:
+ * `LaunchedEffect(state) { snapshotFlow { state.maxValue }.first { it in 1 until Int.MAX_VALUE }.let { state.scrollTo(it) } }`
+ * (`maxValue` is `Int.MAX_VALUE` until the first layout).
  *
  * Lines animate from left to right on first composition when [animate] is
- * true. When [showTooltip] is true (and [scrollable] is false), drag
- * horizontally to scrub.
+ * true; later changes of [series] animate each point from its old value to the new one. When [showTooltip] is true, tap a column to pin its tooltip (tap
+ * again to clear), or drag horizontally to scrub (whenever the chart isn't actually scrolling; otherwise long-press first).
+ *
+ * When [showPoints] is true a ring marker (same style as the scrub dot) is drawn on every data point,
+ * revealed together with the line. Markers are skipped when a column is narrower than a marker (dense series).
  */
 @Composable
 fun LineChart(
@@ -37,15 +53,18 @@ fun LineChart(
     showLegend: Boolean = false,
     strokeWidth: Dp = 2.dp,
     smooth: Boolean = true,
+    showPoints: Boolean = false,
     animate: Boolean = true,
     chartHeight: Dp = 220.dp,
     scrollable: Boolean = false,
     minColumnWidth: Dp = 56.dp,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val density = LocalDensity.current
     val strokePx = with(density) { strokeWidth.toPx() }
-    val dotPx = with(density) { 3.dp.toPx() }
+    val dotPx = with(density) { ChartDotRadius.toPx() }
     val dotInnerColor = MaterialTheme.styles.popover
+    val overlay = remember(dotPx, dotInnerColor) { scrubDotsOverlay(dotPx, dotInnerColor) }
 
     ChartScaffold(
         series = series,
@@ -56,54 +75,96 @@ fun LineChart(
         chartHeight = chartHeight,
         scrollable = scrollable,
         minColumnWidth = minColumnWidth,
+        scrollState = scrollState,
         animate = animate,
         animationDurationMillis = 800,
-    ) { scope ->
-        val plotRect = scope.plotRect
-        val slotWidth = scope.slotWidth
-        val clipRight = plotRect.left + plotRect.width * scope.progress
-
-        clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
-            series.forEach { s ->
-                // Clamp to the shared column count so a longer series doesn't draw past the plot.
-                val points = seriesPositions(
-                    s.points.take(scope.columnCount).map { it.y }, plotRect, scope.domain, slotWidth,
-                )
-                val path = buildLinePath(points, smooth)
-                drawPath(path = path, color = s.color, style = Stroke(width = strokePx))
-            }
+        topInset = lineChartTopInset(strokeWidth),
+        forceZeroBaseline = false,
+        prepareOverlay = overlay,
+    ) { geo ->
+        val plotRect = geo.plotRect
+        val stroke = Stroke(width = strokePx)
+        val markers = ArrayList<List<Offset>>(geo.series.size)
+        val paths = geo.series.map { s ->
+            // Clamp to the shared column count so a longer series doesn't draw past the plot.
+            val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
+            markers.add(pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
+            buildLinePath(decimateForPlot(raw, plotRect.width), smooth)
         }
 
-        scope.scrubIndex?.let { idx ->
-            series.forEach { s ->
-                val p = s.points.getOrNull(idx) ?: return@forEach
-                val cx = plotRect.left + slotWidth * (idx + 0.5f)
-                val cy = plotRect.bottom - ((p.y - scope.domain.start) / scope.span) * plotRect.height
-                drawCircle(color = s.color, radius = dotPx + 1.5f, center = Offset(cx, cy))
-                drawCircle(color = dotInnerColor, radius = dotPx, center = Offset(cx, cy))
+        val draw: DrawScope.(Float) -> Unit = { progress ->
+            val clipRight = plotRect.left + plotRect.width * progress
+            clipRect(left = 0f, top = 0f, right = clipRight, bottom = size.height) {
+                for (i in paths.indices) drawPath(path = paths[i], color = geo.series[i].color, style = stroke)
+                for (i in markers.indices) drawPointMarkers(markers[i], geo.series[i].color, dotPx, dotInnerColor)
             }
         }
+        draw
     }
 }
 
-internal fun seriesPositions(
-    values: List<Float>,
-    plotRect: Rect,
-    domain: ClosedFloatingPointRange<Float>,
-    slotWidth: Float,
-): List<Offset> {
-    val span = domain.endInclusive - domain.start
-    return values.mapIndexed { i, v ->
-        Offset(
-            x = plotRect.left + slotWidth * (i + 0.5f),
-            y = plotRect.bottom - ((v - domain.start) / span) * plotRect.height,
-        )
+/** Ring width added outside a point marker's [ChartDotRadius], same as [drawScrubDots]. */
+private const val MARKER_RING_PX = 1.5f
+
+/**
+ * The positions to draw point markers at: [raw] (full-resolution, not decimated) when [show] is set and a
+ * column is at least a marker wide, otherwise empty. Dense series therefore get no markers.
+ */
+internal fun pointMarkerPositions(raw: List<Offset>, show: Boolean, slotWidth: Float, dotPx: Float): List<Offset> =
+    if (show && slotWidth >= 2f * (dotPx + MARKER_RING_PX)) raw else emptyList()
+
+/** Draws a ring marker (series-coloured ring, [innerColor] fill, as in [drawScrubDots]) at each of [positions]. Shared by line and area charts. */
+internal fun DrawScope.drawPointMarkers(positions: List<Offset>, color: Color, dotPx: Float, innerColor: Color) {
+    for (p in positions) {
+        drawCircle(color = color, radius = dotPx + MARKER_RING_PX, center = p)
+        drawCircle(color = innerColor, radius = dotPx, center = p)
     }
+}
+
+/** Pixel width of one decimation bucket; a series denser than one point per bucket is decimated. */
+private const val DECIMATION_BUCKET_PX = 2f
+
+/**
+ * [points] reduced with [decimateMinMax] when there are more of them than [DECIMATION_BUCKET_PX]-wide
+ * buckets in [plotWidth]; otherwise [points] itself. Only for building the drawn path: scrub dots and
+ * the tooltip use the full-resolution values.
+ */
+internal fun decimateForPlot(points: List<Offset>, plotWidth: Float): List<Offset> =
+    if (points.size > plotWidth / DECIMATION_BUCKET_PX) decimateMinMax(points, DECIMATION_BUCKET_PX) else points
+
+/**
+ * Min/max bucketing for dense lines. [points] (ascending x) are grouped into buckets [bucketWidthPx]
+ * wide, measured from the first point; each bucket keeps its first, lowest-y, highest-y and last
+ * points, in index order and without duplicates (at most 4 per bucket). Peaks and troughs survive
+ * where plain striding would drop them. Fewer than 3 points, or a non-positive width, return [points].
+ */
+internal fun decimateMinMax(points: List<Offset>, bucketWidthPx: Float): List<Offset> {
+    if (points.size <= 2 || !(bucketWidthPx > 0f)) return points
+    val x0 = points[0].x
+    fun bucketOf(i: Int) = floor((points[i].x - x0) / bucketWidthPx)
+    val out = ArrayList<Offset>()
+    var start = 0
+    while (start < points.size) {
+        val bucket = bucketOf(start)
+        var end = start + 1
+        while (end < points.size && bucketOf(end) == bucket) end++
+        var lo = start
+        var hi = start
+        for (i in start + 1 until end) {
+            if (points[i].y < points[lo].y) lo = i
+            if (points[i].y > points[hi].y) hi = i
+        }
+        val keep = intArrayOf(start, lo, hi, end - 1).apply { sort() }
+        for (k in keep.indices) if (k == 0 || keep[k] != keep[k - 1]) out.add(points[keep[k]])
+        start = end
+    }
+    return out
 }
 
 /**
- * Builds a Path through [points]. When [smooth] is true uses Catmull-Rom-to-Bézier
- * conversion to produce a smooth curve; otherwise uses straight segments.
+ * Builds a Path through [points]. When [smooth] is true uses monotone cubic
+ * Bézier segments (Steffen tangents) so the curve never overshoots the data;
+ * otherwise uses straight segments.
  */
 internal fun buildLinePath(points: List<Offset>, smooth: Boolean): Path {
     val path = Path()
@@ -118,18 +179,39 @@ internal fun buildLinePath(points: List<Offset>, smooth: Boolean): Path {
         return path
     }
 
-    for (i in 0 until points.size - 1) {
-        val p0 = points[(i - 1).coerceAtLeast(0)]
-        val p1 = points[i]
-        val p2 = points[i + 1]
-        val p3 = points[(i + 2).coerceAtMost(points.size - 1)]
-
-        val c1x = p1.x + (p2.x - p0.x) / 6f
-        val c1y = p1.y + (p2.y - p0.y) / 6f
-        val c2x = p2.x - (p3.x - p1.x) / 6f
-        val c2y = p2.y - (p3.y - p1.y) / 6f
-
-        path.cubicTo(c1x, c1y, c2x, c2y, p2.x, p2.y)
+    monotoneControlPoints(points).forEachIndexed { i, (c1, c2) ->
+        val end = points[i + 1]
+        path.cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
     }
     return path
+}
+
+/**
+ * Bézier control points `(c1, c2)` for each segment of [points] (size - 1 pairs),
+ * using Steffen's monotone tangents. Each control point's y lies between the
+ * segment's endpoint ys, flat neighbours give flat segments and local extrema
+ * get a zero slope. Uses per-segment dx, so x spacing may be non-uniform.
+ */
+internal fun monotoneControlPoints(points: List<Offset>): List<Pair<Offset, Offset>> {
+    val n = points.size
+    if (n < 2) return emptyList()
+
+    val h = FloatArray(n - 1) { points[it + 1].x - points[it].x }
+    val s = FloatArray(n - 1) { if (h[it] > 0f) (points[it + 1].y - points[it].y) / h[it] else 0f }
+
+    val m = FloatArray(n)
+    m[0] = s[0]
+    m[n - 1] = s[n - 2]
+    for (i in 1 until n - 1) {
+        val span = h[i - 1] + h[i]
+        val p = if (span > 0f) (s[i - 1] * h[i] + s[i] * h[i - 1]) / span else 0f
+        m[i] = (sign(s[i - 1]) + sign(s[i])) * minOf(abs(s[i - 1]), abs(s[i]), 0.5f * abs(p))
+    }
+
+    return List(n - 1) { i ->
+        val a = points[i]
+        val b = points[i + 1]
+        Offset(a.x + h[i] / 3f, a.y + m[i] * h[i] / 3f) to
+            Offset(b.x - h[i] / 3f, b.y - m[i + 1] * h[i] / 3f)
+    }
 }
