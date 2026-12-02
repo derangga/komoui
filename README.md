@@ -15,10 +15,11 @@ KomoUI brings a clean, modern component system to Compose Multiplatform:
 
 ## Requirements
 
-- Kotlin 2.2.x
-- Compose Multiplatform 1.9.x
+- Kotlin 2.4.x
+- Compose Multiplatform 1.13.x
+- Android: `compileSdk` 37.1 (required by Compose 1.13) and Android Gradle Plugin 8.13 or newer
 - Android: `minSdk` 26 (the Calendar component uses `java.time` APIs available from API 26)
-- iOS: arm64, x64, simulatorArm64
+- iOS: arm64, simulatorArm64 (Compose 1.13 dropped the Intel simulator target `iosX64`)
 
 ## Installation
 

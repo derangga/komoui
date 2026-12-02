@@ -11,10 +11,11 @@ komoui/                 # Library module (the published artifact)
   src/commonMain/       # Shared KMP code — all components live here
   src/androidMain/      # Android-specific code (Ktor Android client)
   src/iosMain/          # iOS-specific code (Ktor Darwin client)
-composeApp/             # Demo/sample app showcasing components
+composeApp/             # Demo/sample app showcasing components (KMP library, built as the iOS framework)
   src/commonMain/       # Shared demo app code (pages, navigation, themes)
-  src/androidMain/      # Android demo entry point
+  src/androidMain/      # Android actuals (Platform, DataStore)
   src/iosMain/          # iOS demo entry point
+androidApp/             # Android demo application (MainActivity, manifest, launcher icons)
 iosApp/                 # iOS app wrapper (Xcode project)
 ```
 
@@ -30,10 +31,10 @@ iosApp/                 # iOS app wrapper (Xcode project)
 
 ## Tech Stack
 
-- **Kotlin** 2.2.20 with Compose Multiplatform 1.9.1
+- **Kotlin** 2.4.21 with Compose Multiplatform 1.13.0, Android Gradle Plugin 9.5.3, Gradle 9.6
 - **Material 3** as the base design system
 - **Gradle** with Kotlin DSL and version catalogs (`gradle/libs.versions.toml`)
-- **Targets**: Android (minSdk 24, compileSdk 36), iOS (arm64, x64, simulatorArm64)
+- **Targets**: Android (minSdk 24, compileSdk 37.1), iOS (arm64, simulatorArm64; Compose 1.13 no longer publishes x64)
 - **Dependencies**: Coil 3 (images), Ktor 3 (networking), kotlinx-datetime
 
 ## Build & Test Commands
@@ -41,7 +42,8 @@ iosApp/                 # iOS app wrapper (Xcode project)
 ```bash
 ./gradlew :komoui:build                  # Build library
 ./gradlew :komoui:allTests               # Run all platform tests
-./gradlew :composeApp:build              # Build demo app
+./gradlew :composeApp:build              # Build shared demo code (iOS framework + Android library)
+./gradlew :androidApp:assembleDebug      # Build Android demo app
 ./gradlew :komoui:publishToMavenLocal    # Publish locally
 ```
 

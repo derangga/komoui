@@ -1,39 +1,40 @@
 [versions]
-agp = "8.11.2"
-android-compileSdk = "36"
+agp = "9.5.3"
+android-compileSdk = "37"
+android-compileSdkMinor = "1"
 android-minSdk = "24"
-android-targetSdk = "36"
-androidx-activity = "1.11.0"
-androidx-appcompat = "1.7.1"
-androidx-core = "1.17.0"
+android-targetSdk = "37"
+androidx-activity = "1.13.0"
+androidx-appcompat = "1.8.0"
+androidx-core = "1.19.1"
 androidx-espresso = "3.7.0"
-androidx-lifecycle = "2.9.5"
+androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
-componentsResources = "1.10.2"
-composeMultiplatform = "1.10.2"
-foundation = "1.10.2"
+componentsResources = "1.13.0"
+composeMultiplatform = "1.13.0"
+foundation = "1.13.0"
 junit = "4.13.2"
-kotlin = "2.2.20"
-kotlinStdlib = "2.2.20"
-kotlinDatetime = "0.7.1"
-material3 = "1.9.0"
-runner = "1.5.2"
-core = "1.5.0"
+kotlin = "2.4.21"
+kotlinStdlib = "2.4.21"
+kotlinDatetime = "0.8.0"
+material3 = "1.13.0"
+runner = "1.7.0"
+core = "1.7.0"
 
 androidx-material-icons-extended = "1.7.3"
-androidx-compose-navigation = "2.9.1"
+androidx-compose-navigation = "2.10.0"
 
-kotlinx-coroutines = "1.10.2"
+kotlinx-coroutines = "1.11.0"
 
-datastore = "1.2.0"
+datastore = "1.3.0"
 
-coil = "3.3.0"
-ktor = "3.3.2"
-dokka = "1.9.20"
+coil = "3.6.3"
+ktor = "3.6.2"
+dokka = "2.3.0"
 
-maven-central = "0.28.0"
-runtime = "1.10.2"
-uiToolingPreview = "1.10.2"
+maven-central = "0.37.0"
+runtime = "1.13.0"
+uiToolingPreview = "1.13.0"
 
 [libraries]
 components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
@@ -70,11 +71,11 @@ kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-co
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "runtime" }
 ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "uiToolingPreview" }
+ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "uiToolingPreview" }
 ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "uiToolingPreview" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
-androidLibrary = { id = "com.android.library", version.ref = "agp" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

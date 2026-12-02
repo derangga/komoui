@@ -9,15 +9,24 @@
   outputs = { self, nixpkgs, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system:
       let
-        pkgs = nixpkgs.legacyPackages.${system};
+        pkgs = import nixpkgs {
+          inherit system;
+          # android-cli is a closed-source Google binary, so allow only it.
+          config.allowUnfreePredicate = pkg:
+            builtins.elem (nixpkgs.lib.getName pkg) [ "android-cli" ];
+        };
         jdk = pkgs.zulu17;
+        # nixpkgs builds android-cli for aarch64-darwin and Linux only, not x86_64-darwin.
+        androidCli = pkgs.lib.optional
+          (pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.android-cli)
+          pkgs.android-cli;
       in
       {
         devShells.default = pkgs.mkShell {
           packages = [
             jdk
             pkgs.git
-          ];
+          ] ++ androidCli;
 
           shellHook = ''
             export JAVA_HOME="${jdk.home}"

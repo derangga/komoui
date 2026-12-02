@@ -2,18 +2,31 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
 
 kotlin {
-    androidTarget {
+    // The Android app lives in :androidApp. AGP 9 cannot combine
+    // com.android.application with the Kotlin Multiplatform plugin in one module.
+    android {
+        namespace = "com.komoui.demo.shared"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
+        // Needed for the composeResources in commonMain.
+        androidResources {
+            enable = true
+        }
     }
-    
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -27,7 +40,6 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ui.tooling.preview)
-            implementation(libs.androidx.activity.compose)
         }
         commonMain.dependencies {
             implementation(libs.runtime)
@@ -47,8 +59,9 @@ kotlin {
             implementation(libs.androidx.material.icons.extended)
             implementation(libs.androidx.compose.navigation)
 
-            implementation(libs.androidx.datastore.lib)
-            implementation(libs.androidx.datastore.prefs)
+            // Exposed by App() and createDataStore(), which :androidApp calls.
+            api(libs.androidx.datastore.lib)
+            api(libs.androidx.datastore.prefs)
 
             implementation(libs.kotlin.datetime)
         }
@@ -60,34 +73,7 @@ kotlin {
     }
 }
 
-android {
-    namespace = "com.komoui.demo"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-
-    defaultConfig {
-        applicationId = "com.komoui.demo"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
-    }
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-}
-
 dependencies {
-    debugImplementation(compose.uiTooling)
+    // The new Android-KMP plugin has no build variants, so this replaces debugImplementation.
+    "androidRuntimeClasspath"(libs.ui.tooling)
 }
-

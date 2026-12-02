@@ -11,7 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider as ComposeSlider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -35,15 +37,17 @@ fun Slider(
     colors: SliderStyle = SliderDefaults.colors()
 ) {
     val radius = MaterialTheme.radius
+    // Material3 1.13 removed the value-based overload that accepts thumb/track, so drive a
+    // SliderState from the caller's value (same bridge the deprecated overload used).
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    state.value = value
     ComposeSlider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         // Caller modifier starts the chain; defaults follow so a caller can override size.
         modifier = modifier
             .fillMaxWidth()
             .height(20.dp),
-        valueRange = valueRange,
-        steps = steps,
         enabled = enabled,
         thumb = {
             val borderColor = if (enabled) colors.thumbBorder else colors.thumbBorder.copy(alpha = 0.5f)
