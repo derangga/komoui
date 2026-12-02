@@ -29,12 +29,14 @@ import com.komoui.demo.pages.components.DataTablePage
 import com.komoui.demo.pages.components.DatePickerPage
 import com.komoui.demo.pages.components.DropDownPage
 import com.komoui.demo.pages.components.EmptyPage
+import com.komoui.demo.pages.components.FieldPage
 import com.komoui.demo.pages.components.InputOTPPage
 import com.komoui.demo.pages.components.InputPage
 import com.komoui.demo.pages.components.PopoverPage
 import com.komoui.demo.pages.components.ProgressPage
 import com.komoui.demo.pages.components.RadioButtonPage
 import com.komoui.demo.pages.components.SelectPage
+import com.komoui.demo.pages.components.SeparatorPage
 import com.komoui.demo.pages.components.SidebarCollectionPage
 import com.komoui.demo.pages.components.SkeletonPage
 import com.komoui.demo.pages.components.SpinnerPage
@@ -42,6 +44,7 @@ import com.komoui.demo.pages.components.SliderPage
 import com.komoui.demo.pages.components.SonnerPage
 import com.komoui.demo.pages.components.SwitchPage
 import com.komoui.demo.pages.components.TabsPage
+import com.komoui.demo.pages.components.TextareaPage
 import com.komoui.demo.pages.home.HomePage
 import com.komoui.demo.pages.theme.ThemesPage
 import com.komoui.demo.pages.theme.ThemesViewModel
@@ -115,6 +118,9 @@ fun ComponentNavigation(
         composable(MainRoute.Empty.path) {
             EmptyPage()
         }
+        composable(MainRoute.Field.path) {
+            FieldPage()
+        }
         composable(MainRoute.Input.path) {
             InputPage()
         }
@@ -132,6 +138,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Select.path) {
             SelectPage()
+        }
+        composable(MainRoute.Separator.path) {
+            SeparatorPage()
         }
         composable(MainRoute.Sidebar.path) {
             SidebarCollectionPage(parentNav)
@@ -153,6 +162,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Tabs.path) {
             TabsPage()
+        }
+        composable(MainRoute.Textarea.path) {
+            TextareaPage()
         }
         composable(MainRoute.Themes.path) {
             ThemesPage(viewModel<ThemesViewModel>(factory = viewModelFactory {

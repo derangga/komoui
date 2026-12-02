@@ -23,12 +23,14 @@ object HomeContent {
         Content("Date Picker", MainRoute.DatePicker.path),
         Content("Dropdown", MainRoute.DropDown.path),
         Content("Empty", MainRoute.Empty.path),
+        Content("Field", MainRoute.Field.path),
         Content("Input", MainRoute.Input.path),
         Content("Input OTP", MainRoute.InputOTP.path),
         Content("Popover", MainRoute.Popover.path),
         Content("Progress", MainRoute.Progress.path),
         Content("Radio Button", MainRoute.RadioButton.path),
         Content("Select", MainRoute.Select.path),
+        Content("Separator", MainRoute.Separator.path),
         Content("Sidebar", MainRoute.Sidebar.path),
         Content("Sonner", MainRoute.Sonner.path),
         Content("Skeleton", MainRoute.Skeleton.path),
@@ -36,5 +38,6 @@ object HomeContent {
         Content("Spinner", MainRoute.Spinner.path),
         Content("Switch", MainRoute.Switch.path),
         Content("Tabs", MainRoute.Tabs.path),
+        Content("Textarea", MainRoute.Textarea.path),
     )
 }

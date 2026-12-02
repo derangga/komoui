@@ -182,7 +182,8 @@ fun Input(
 
                     Box(
                         modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterStart
+                        // TopStart so the placeholder sits on the first line when minLines > 1.
+                        contentAlignment = Alignment.TopStart
                     ) {
                         if (value.isEmpty()) {
                             Text(

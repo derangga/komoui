@@ -162,12 +162,7 @@ fun <T> Select(
         }
 
         if (supportingText != null) {
-            Text(
-                text = supportingText,
-                color = if (isError) colors.errorSupportingText else colors.supportingText,
-                style = MaterialTheme.komoTypography.label,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            FieldSupportingText(supportingText, isError, colors)
         }
 
         // Dropdown Popup

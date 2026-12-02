@@ -35,12 +35,14 @@ sealed class MainRoute(val path: String) {
     data object DatePicker : MainRoute("date-picker")
     data object DropDown : MainRoute("dropdown")
     data object Empty : MainRoute("empty")
+    data object Field : MainRoute("field")
     data object Input : MainRoute("input")
     data object InputOTP : MainRoute("input-otp")
     data object Popover : MainRoute("popover")
     data object Progress : MainRoute("progress")
     data object RadioButton : MainRoute("radio-button")
     data object Select : MainRoute("select")
+    data object Separator : MainRoute("separator")
     data object Sidebar : MainRoute("sidebar")
     data object Sonner : MainRoute("sonner")
     data object Skeleton : MainRoute("skeleton")
@@ -48,6 +50,7 @@ sealed class MainRoute(val path: String) {
     data object Spinner : MainRoute("spinner")
     data object Switch : MainRoute("switch")
     data object Tabs : MainRoute("tabs")
+    data object Textarea : MainRoute("textarea")
     data object Themes : MainRoute("themes-selection")
 }
 
