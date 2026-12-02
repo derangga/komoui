@@ -1,14 +1,26 @@
 package com.komoui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,21 +30,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
 import com.komoui.utils.komoSelectable
 
+private const val TAB_ANIMATION_MS = 200
+
 /**
+ * Tab bar with content below it. Changing tabs slides the selected indicator to the new
+ * trigger and slides the content in from the side of the change.
+ *
  * @param selectedTabIndex The index of the currently selected tab.
  * @param onTabSelected Callback invoked when a tab is selected.
  * @param tabs List of tab names.
  * @param modifier The modifier to be applied to the tabs container.
- * @param content Composable content for each tab.
+ * @param content Composable content for each tab. Render from the `tabIndex` argument, not from
+ * your own selected-tab state: during the slide the outgoing and incoming tabs are composed at
+ * the same time, each with its own index.
  */
 @Composable
 fun Tabs(
@@ -42,6 +63,7 @@ fun Tabs(
     modifier: Modifier = Modifier,
     content: @Composable (tabIndex: Int) -> Unit
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(modifier = modifier) {
         TabsList(
             selectedTabIndex = selectedTabIndex,
@@ -49,11 +71,28 @@ fun Tabs(
             tabs = tabs
         )
 
-        content(selectedTabIndex)
+        AnimatedContent(
+            targetState = selectedTabIndex,
+            transitionSpec = {
+                val forward = (targetState > initialState) != isRtl
+                val dir = if (forward) 1 else -1
+                val spec = tween<IntOffset>(TAB_ANIMATION_MS)
+                (slideInHorizontally(spec) { it * dir } + fadeIn(tween(TAB_ANIMATION_MS)))
+                    .togetherWith(
+                        slideOutHorizontally(spec) { -it * dir } + fadeOut(tween(TAB_ANIMATION_MS))
+                    )
+                    .using(SizeTransform(clip = true))
+            },
+            label = "TabsContent",
+        ) { index ->
+            content(index)
+        }
     }
 }
 
 /**
+ * Row of equal-width tab triggers with a selected indicator that slides between them.
+ *
  * @param selectedTabIndex The index of the currently selected tab.
  * @param onTabSelected Callback invoked when a tab is selected.
  * @param tabs List of tab names.
@@ -66,24 +105,48 @@ fun TabsList(
     tabs: List<String>,
     modifier: Modifier = Modifier
 ) {
+    val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .background(
-                color = MaterialTheme.styles.muted,
+                color = styles.muted,
                 shape = RoundedCornerShape(radius.md)
             )
             .padding(4.dp)
     ) {
+        // Triggers use weight(1f), so each one is exactly maxWidth / tabs.size wide.
+        val showIndicator = constraints.hasBoundedWidth && selectedTabIndex in tabs.indices
+        val tabWidth = if (tabs.isEmpty() || !constraints.hasBoundedWidth) 0.dp else maxWidth / tabs.size
+        val indicatorOffset by animateDpAsState(
+            targetValue = tabWidth * selectedTabIndex.coerceAtLeast(0),
+            animationSpec = tween(TAB_ANIMATION_MS),
+            label = "indicatorOffset"
+        )
+
+        if (showIndicator) {
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(radius.sm))
+                        .background(styles.background)
+                )
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             tabs.forEachIndexed { index, tab ->
-                TabsTrigger(
+                TabsTriggerImpl(
                     text = tab,
                     isSelected = selectedTabIndex == index,
                     onClick = { onTabSelected(index) },
+                    drawSelectedBackground = !showIndicator,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -104,11 +167,33 @@ fun TabsTrigger(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    TabsTriggerImpl(
+        text = text,
+        isSelected = isSelected,
+        onClick = onClick,
+        drawSelectedBackground = true,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun TabsTriggerImpl(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    drawSelectedBackground: Boolean,
+    modifier: Modifier = Modifier
+) {
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
+    // Inside TabsList the sliding indicator draws the selected background, so the trigger stays clear.
     val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) styles.background else styles.muted,
-        animationSpec = tween(200),
+        targetValue = when {
+            !drawSelectedBackground -> Color.Transparent
+            isSelected -> styles.background
+            else -> styles.muted
+        },
+        animationSpec = tween(TAB_ANIMATION_MS),
         label = "backgroundColor"
     )
 
@@ -117,7 +202,7 @@ fun TabsTrigger(
             styles.foreground
         else
             styles.mutedForeground,
-        animationSpec = tween(200),
+        animationSpec = tween(TAB_ANIMATION_MS),
         label = "textColor"
     )
 
