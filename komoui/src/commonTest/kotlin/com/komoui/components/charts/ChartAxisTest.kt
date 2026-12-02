@@ -6,6 +6,7 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ChartAxisTest {
@@ -241,6 +242,26 @@ class ChartAxisTest {
         assertEquals("-0.5", defaultYFormatter(-0.5f))
         assertEquals("1.5K", defaultYFormatter(1500f))
         assertEquals("2.5M", defaultYFormatter(2_500_000f))
+    }
+
+    @Test
+    fun valueFormatterKeepsExactValues() {
+        assertEquals("1234", formatValue(1234f))
+        assertEquals("1234.5", formatValue(1234.5f))
+        assertEquals("2500000", formatValue(2_500_000f))
+        assertEquals("3.75", formatValue(3.75f))
+        assertEquals("-12.5", formatValue(-12.5f))
+        assertEquals("0.12", formatValue(0.123f))
+        assertEquals("0.004", formatValue(0.004f))
+        assertEquals("0", formatValue(0f))
+        assertEquals("0", formatValue(-0f))
+    }
+
+    @Test
+    fun valueFormatterIsDefaultOnlyWithDefaultTickFormatter() {
+        assertSame(DefaultValueFormatter, ChartAxisOptions().valueFormatter)
+        val custom: (Float) -> String = { "$it%" }
+        assertSame(custom, ChartAxisOptions(yLabelFormatter = custom).valueFormatter)
     }
 
     @Test

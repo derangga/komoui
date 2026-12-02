@@ -126,7 +126,9 @@ typealias AreaSeries = ChartSeries
  * @param yDomain Optional override for y-axis range. If null, computed from data. When set, the
  *   domain is used exactly and ticks are nice step multiples inside it.
  * @param xLabelFormatter Transforms raw x labels before rendering.
- * @param yLabelFormatter Transforms numeric y values into tick labels.
+ * @param yLabelFormatter Formats y values. The default prints compact tick labels (1.2K) and exact
+ *   values in the tooltip, bar value labels and screen-reader summary (1234). A custom formatter is
+ *   used for all of them.
  * @param includeZero When true (default) the computed y domain always contains 0. When false,
  *   [LineChart] and [AreaChart] fit the data instead (about 5% padding each side, snapped outward to
  *   nice ticks), so values like 980..1020 use the full height. Ignored by [BarChart], whose bars
@@ -171,18 +173,45 @@ internal fun formatTick(value: Float, step: Double): String {
     val unitStep = step / unit
     // step is 1/2/5 x 10^n, so its decimal count is -floor(log10); the 1e-6 absorbs float noise.
     val decimals = (-floor(log10(unitStep) + 1e-6)).toInt().coerceIn(0, 6)
-    var scale = 1L
-    repeat(decimals) { scale *= 10 }
-    val scaled = floor(value / unit * scale + 0.5).toLong()
-    val a = abs(scaled)
-    val frac = (a % scale).toString().padStart(decimals, '0').trimEnd('0')
-    val body = if (frac.isEmpty()) "${a / scale}" else "${a / scale}.$frac"
     val suffix = when (unit) {
         1_000_000.0 -> "M"
         1_000.0 -> "K"
         else -> ""
     }
-    return (if (scaled < 0) "-" else "") + body + suffix
+    return formatFixed(value / unit, decimals) + suffix
+}
+
+/**
+ * The default for single data values (tooltip, bar value labels, screen-reader summary): the exact
+ * value, never K / M compacted, rounded to 2 decimals, or to 2 significant digits below 1 (0.004 stays
+ * "0.004"). Axis ticks keep the compact [formatTick] / [defaultYFormatter] labels.
+ */
+internal fun formatValue(v: Float): String {
+    if (!v.isFinite()) return v.toString()
+    val a = abs(v.toDouble())
+    val decimals = if (a == 0.0 || a >= 1.0) 2 else ((-floor(log10(a))).toInt() + 1).coerceIn(2, 6)
+    // shortcut: |v| above ~9e16 overflows Long in formatFixed; upgrade if charts ever plot such values.
+    return formatFixed(v.toDouble(), decimals)
+}
+
+/** [DefaultValueFormatter] while [ChartAxisOptions.yLabelFormatter] is the default, else the caller's formatter. */
+internal val ChartAxisOptions.valueFormatter: (Float) -> String
+    get() = if (yLabelFormatter === DefaultYLabelFormatter) DefaultValueFormatter else yLabelFormatter
+
+/** [formatValue] as a stable object, so `remember` keys on it don't change between compositions. */
+internal object DefaultValueFormatter : (Float) -> String {
+    override fun invoke(v: Float): String = formatValue(v)
+}
+
+/** [value] rounded half-up to [decimals] places, trailing zeros trimmed, never "-0" or scientific. */
+private fun formatFixed(value: Double, decimals: Int): String {
+    var scale = 1L
+    repeat(decimals) { scale *= 10 }
+    val scaled = floor(value * scale + 0.5).toLong()
+    val a = abs(scaled)
+    val frac = (a % scale).toString().padStart(decimals, '0').trimEnd('0')
+    val body = if (frac.isEmpty()) "${a / scale}" else "${a / scale}.$frac"
+    return if (scaled < 0) "-$body" else body
 }
 
 internal fun defaultYFormatter(v: Float): String {
@@ -196,12 +225,7 @@ internal fun defaultYFormatter(v: Float): String {
 }
 
 /** Rounds half-up to one decimal and prints without trailing ".0" or a "-0" (never scientific). */
-private fun formatCompact(v: Float): String {
-    val tenths = floor(v.toDouble() * 10.0 + 0.5).toLong()
-    val a = abs(tenths)
-    val sign = if (tenths < 0) "-" else ""
-    return if (a % 10 == 0L) "$sign${a / 10}" else "$sign${a / 10}.${a % 10}"
-}
+private fun formatCompact(v: Float): String = formatFixed(v.toDouble(), 1)
 
 /**
  * Y-axis domain plus the tick values to draw on it.
@@ -628,7 +652,7 @@ internal fun CacheDrawScope.prepareScrubIndicator(
 /**
  * Screen-reader summary for a chart: per series its label with min, max and latest value, where
  * latest is the last point and carries its x label. Values go through [format] (pass
- * `axisOptions.yLabelFormatter`, the tooltip's formatter) so spoken values match the screen.
+ * `axisOptions.valueFormatter`, the tooltip's formatter) so spoken values match the screen.
  * The chart itself is a silent Canvas; apply this via `semantics { contentDescription = ... }` on the
  * chart root. Compute it under `remember`, not per composition: it scans every point.
  * Like the charts, it counts only the first series' number of points per series; extra points in a
@@ -917,8 +941,8 @@ internal fun ChartScaffold(
     val xLabelFormatter = axisOptions.xLabelFormatter
 
     // Not recomputed per scrub frame: the tooltip recomposes this scaffold on every frame.
-    val a11yLabel = remember(series, axisOptions.yLabelFormatter) {
-        chartSemanticsLabel(series, axisOptions.yLabelFormatter)
+    val a11yLabel = remember(series, axisOptions.valueFormatter) {
+        chartSemanticsLabel(series, axisOptions.valueFormatter)
     }
     Column(
         modifier = modifier
@@ -1035,7 +1059,7 @@ internal fun ChartScaffold(
                             val title = xLabels.getOrNull(activeIdx).orEmpty()
                             val entries = series.mapNotNull { s ->
                                 val p = s.points.getOrNull(activeIdx) ?: return@mapNotNull null
-                                TooltipEntry(s.label, axisOptions.yLabelFormatter(p.y), s.color)
+                                TooltipEntry(s.label, axisOptions.valueFormatter(p.y), s.color)
                             }
                             val viewportPx = with(density) { viewportDp.toPx() }
                             ChartTooltip(

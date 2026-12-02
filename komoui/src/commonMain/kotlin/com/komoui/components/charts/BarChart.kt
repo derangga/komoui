@@ -93,9 +93,9 @@ fun BarChart(
 
     // Value labels show the target values (like the tooltip) and are measured once per data change,
     // not on every frame of a data morph.
-    val valueLabels = remember(series, showValueLabels, axisOptions.yLabelFormatter, textMeasurer, labelStyle) {
+    val valueLabels = remember(series, showValueLabels, axisOptions.valueFormatter, textMeasurer, labelStyle) {
         if (showValueLabels) {
-            series.map { s -> s.points.map { textMeasurer.measure(axisOptions.yLabelFormatter(it.y), labelStyle) } }
+            series.map { s -> s.points.map { textMeasurer.measure(axisOptions.valueFormatter(it.y), labelStyle) } }
         } else null
     }
 
