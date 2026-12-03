@@ -24,6 +24,9 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         withHostTestBuilder {
+        }.configure {
+            // Robolectric needs merged resources and manifest to launch the Compose test activity.
+            isIncludeAndroidResources = true
         }
 
         withDeviceTestBuilder {
@@ -89,6 +92,16 @@ kotlin {
             // commonMain by default and will correctly pull the Android artifacts of any KMP
             // dependencies declared in commonMain.
             implementation(libs.ktor.client.android)
+        }
+
+        // Compose UI tests run on the JVM through Robolectric, so CI needs no emulator.
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(libs.junit)
+                implementation(libs.robolectric)
+                implementation(libs.androidx.compose.ui.test.junit4)
+                implementation(libs.androidx.compose.ui.test.manifest)
+            }
         }
 
         getByName("androidDeviceTest") {
