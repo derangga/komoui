@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +38,7 @@ import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
 import kotlinx.datetime.LocalDate
@@ -177,7 +177,7 @@ internal fun DatePickerScaffold(
     val positionProvider = rememberAnchoredPopupPositionProvider()
 
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isFocused = interactionSource.collectIsFocusVisible()
     val isPressed by interactionSource.collectIsPressedAsState()
     val currentBorderColor by animateColorAsState(
         targetValue = when {

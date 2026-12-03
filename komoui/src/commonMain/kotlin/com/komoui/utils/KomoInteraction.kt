@@ -2,12 +2,14 @@ package com.komoui.utils
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,6 +17,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -35,6 +39,16 @@ import com.komoui.themes.styles
 internal fun Modifier.komoFocusRing(focused: Boolean, color: Color, shape: Shape): Modifier =
     if (focused) this.border(2.dp, color, shape) else this
 
+/**
+ * Focused through the keyboard, like CSS `:focus-visible`. Desktop and web focus a clickable on
+ * mouse press too, but switch to [InputMode.Touch] first.
+ */
+@Composable
+internal fun InteractionSource.collectIsFocusVisible(): Boolean {
+    val focused by collectIsFocusedAsState()
+    return focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+}
+
 private fun Modifier.komoStateDescription(desc: String?): Modifier =
     if (desc != null) this.semantics { stateDescription = desc } else this
 
@@ -53,8 +67,7 @@ fun Modifier.komoClickable(
     interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    komoFocusRing(focused, MaterialTheme.styles.ring, shape)
+    komoFocusRing(source.collectIsFocusVisible(), MaterialTheme.styles.ring, shape)
         .clickable(
             interactionSource = source,
             indication = ripple(),
@@ -79,8 +92,7 @@ fun Modifier.komoToggleable(
     interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    komoFocusRing(focused, MaterialTheme.styles.ring, shape)
+    komoFocusRing(source.collectIsFocusVisible(), MaterialTheme.styles.ring, shape)
         .toggleable(
             value = value,
             interactionSource = source,
@@ -105,8 +117,7 @@ fun Modifier.komoSelectable(
     interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    komoFocusRing(focused, MaterialTheme.styles.ring, shape)
+    komoFocusRing(source.collectIsFocusVisible(), MaterialTheme.styles.ring, shape)
         .selectable(
             selected = selected,
             interactionSource = source,
