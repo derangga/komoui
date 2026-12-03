@@ -19,3 +19,19 @@ jobs:
 
       - name: Run host tests
         run: ./gradlew :komoui:testAndroidHostTest
+
+  jvm-wasm-tests:
+    name: JVM and wasmJs tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Run common tests on JVM and wasmJs (headless Chrome)
+        run: ./gradlew :komoui:jvmTest :komoui:wasmJsBrowserTest

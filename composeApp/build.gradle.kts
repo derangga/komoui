@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -36,7 +37,23 @@ kotlin {
             isStatic = true
         }
     }
-    
+
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "composeApp.js"
+            }
+        }
+        binaries.executable()
+    }
+
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ui.tooling.preview)
@@ -60,12 +77,15 @@ kotlin {
             implementation(libs.androidx.compose.navigation)
 
             // Exposed by App() and createDataStore(), which :androidApp calls.
-            api(libs.androidx.datastore.lib)
-            api(libs.androidx.datastore.prefs)
+            api(libs.androidx.datastore.core)
+            api(libs.androidx.datastore.prefs.core)
 
             implementation(libs.kotlin.datetime)
         }
-        iosMain.dependencies {
+        jvmMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            // Dispatchers.Main for ViewModel scopes and ThemeObserver on desktop.
+            implementation(libs.kotlinx.coroutines.swing)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -76,4 +96,10 @@ kotlin {
 dependencies {
     // The new Android-KMP plugin has no build variants, so this replaces debugImplementation.
     "androidRuntimeClasspath"(libs.ui.tooling)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.komoui.demo.MainKt"
+    }
 }

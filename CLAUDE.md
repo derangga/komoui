@@ -1,12 +1,12 @@
 # KomoUI
 
-shadcn/ui-style component library for Compose Multiplatform (Android and iOS), built on Material 3. Published as `io.github.derangga:komoui` on Maven Central.
+shadcn/ui-style component library for Compose Multiplatform (Android, iOS, desktop JVM and wasmJs web), built on Material 3. Published as `io.github.derangga:komoui` on Maven Central.
 
 ## Map
 
 - `komoui/` is the published library. Components live in `src/commonMain/kotlin/com/komoui/components/`, with multi-file components in subfolders (`sidebar/`, `sonner/`, `charts/`). Theme code is in `themes/`, platform `expect`/`actual` in `kmp/`.
 - `composeApp/` is the demo app's shared code, built as the iOS framework. Each component has a demo page in `src/commonMain/kotlin/com/komoui/demo/pages/components/`.
-- `androidApp/` and `iosApp/` are thin launchers for the demo.
+- `androidApp/` and `iosApp/` are thin launchers for the demo. The desktop and web entry points are `main.kt` in `composeApp/src/jvmMain` and `composeApp/src/wasmJsMain`.
 - Versions and targets are in `gradle/libs.versions.toml` and the module `build.gradle.kts` files.
 
 ## Commands
@@ -16,6 +16,8 @@ shadcn/ui-style component library for Compose Multiplatform (Android and iOS), b
 ./gradlew :komoui:build               # build the library
 ./gradlew :composeApp:build           # demo shared code + iOS framework
 ./gradlew :androidApp:assembleDebug   # Android demo
+./gradlew :composeApp:run             # desktop demo
+./gradlew :composeApp:wasmJsBrowserDevelopmentRun  # web demo
 ```
 
 Releases go through `release.sh` (master only), which tags the version. A tag push publishes to Maven Central via `.github/workflows/maven-central.yml`.

@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.derangga/komoui)](https://central.sonatype.com/artifact/io.github.derangga/komoui)
 
-**KomoUI** (Kotlin Modern UI) is a Compose Multiplatform UI component library for Android and iOS. Beautifully designed, customizable components with a Material 3 foundation.
+**KomoUI** (Kotlin Modern UI) is a Compose Multiplatform UI component library for Android, iOS, desktop (JVM) and web (wasmJs). Beautifully designed, customizable components with a Material 3 foundation.
 
 ## Overview
 
@@ -20,6 +20,8 @@ KomoUI brings a clean, modern component system to Compose Multiplatform:
 - Android: `compileSdk` 37.1 (required by Compose 1.13) and Android Gradle Plugin 8.13 or newer
 - Android: `minSdk` 26 (the Calendar component uses `java.time` APIs available from API 26)
 - iOS: arm64, simulatorArm64 (Compose 1.13 dropped the Intel simulator target `iosX64`)
+- Desktop: JVM. Remote images in `Avatar` load through the Ktor Java engine.
+- Web: wasmJs in the browser. `LocalDate.format(pattern)` and `LocalDateTime.format(pattern)` support only the `y`, `M`, `d`, `H`, `h`, `m`, `s` and `a` tokens, with English names.
 
 ## Installation
 

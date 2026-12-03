@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.kotlinSerialization)
@@ -55,6 +58,19 @@ kotlin {
         binaries.framework {
             baseName = xcfName
         }
+    }
+
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+        // Only so wasm tests are bundled with the Skiko runtime (CMP-4906); the published klib is unchanged.
+        binaries.executable()
     }
 
     // Source set declarations.
@@ -121,6 +137,14 @@ kotlin {
             implementation(libs.ktor.client.darwin)
             implementation(libs.kotlin.datetime)
         }
+
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.java)
+        }
+
+        wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
+        }
     }
 }
 
@@ -135,7 +159,7 @@ mavenPublishing {
     // Configure POM metadata for the published artifact
     pom {
         name.set("KomoUI")
-        description.set("Compose Multiplatform UI components for Android and iOS, inspired by the design language of shadcn/ui.")
+        description.set("Compose Multiplatform UI components for Android, iOS, desktop and web, inspired by the design language of shadcn/ui.")
         inceptionYear.set("2025")
         url.set("https://github.com/derangga/komoui")
 

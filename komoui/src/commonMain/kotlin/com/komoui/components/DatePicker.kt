@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.komoui.kmp.formatPattern
 import com.komoui.themes.radius
 import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
@@ -48,50 +49,9 @@ class DateFormatter(private val pattern: String) {
      * `yyyy`/`yy` (year), `MMMM`/`MMM`/`MM`/`M` (month), `dd`/`d` (day of month).
      * Any other character is emitted verbatim.
      */
-    fun format(date: LocalDate): String {
-        val sb = StringBuilder()
-        var i = 0
-        while (i < pattern.length) {
-            val c = pattern[i]
-            if (c == 'y' || c == 'M' || c == 'd') {
-                var j = i
-                while (j < pattern.length && pattern[j] == c) j++
-                sb.append(formatToken(c, j - i, date))
-                i = j
-            } else {
-                sb.append(c)
-                i++
-            }
-        }
-        return sb.toString()
-    }
-
-    private fun formatToken(token: Char, count: Int, date: LocalDate): String {
-        // Month.ordinal is 0-based (JANUARY == 0).
-        val monthIndex = date.month.ordinal
-        return when (token) {
-            'y' -> if (count <= 2) (date.year % 100).toString().padStart(2, '0') else date.year.toString()
-            'M' -> when {
-                count >= 4 -> fullMonths[monthIndex]
-                count == 3 -> shortMonths[monthIndex]
-                count == 2 -> (monthIndex + 1).toString().padStart(2, '0')
-                else -> (monthIndex + 1).toString()
-            }
-            'd' -> if (count >= 2) date.day.toString().padStart(2, '0') else date.day.toString()
-            else -> ""
-        }
-    }
+    fun format(date: LocalDate): String = formatPattern(pattern, date)
 
     companion object {
-        private val shortMonths = listOf(
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-        )
-        private val fullMonths = listOf(
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        )
-
         fun ofPattern(pattern: String): DateFormatter {
             return DateFormatter(pattern)
         }
