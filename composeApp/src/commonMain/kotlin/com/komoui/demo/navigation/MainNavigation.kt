@@ -27,6 +27,7 @@ import com.komoui.demo.pages.components.ChartPage
 import com.komoui.demo.pages.components.CheckboxPage
 import com.komoui.demo.pages.components.CollapsiblePage
 import com.komoui.demo.pages.components.ComboBoxPage
+import com.komoui.demo.pages.components.CommandPage
 import com.komoui.demo.pages.components.DataTablePage
 import com.komoui.demo.pages.components.DatePickerPage
 import com.komoui.demo.pages.components.DropDownPage
@@ -120,6 +121,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.ComboBox.path) {
             ComboBoxPage()
+        }
+        composable(MainRoute.Command.path) {
+            CommandPage()
         }
         composable(MainRoute.DataTable.path) {
             DataTablePage()

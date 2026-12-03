@@ -102,13 +102,7 @@ fun ComboBox(
         }
     }
 
-    val filteredOptions = remember(options, searchText) {
-        if (searchText.isBlank()) {
-            options
-        } else {
-            options.filter { it.contains(searchText, ignoreCase = true) }
-        }
-    }
+    val filteredOptions = remember(options, searchText) { filterOptions(options, searchText) }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -285,3 +279,11 @@ fun ComboBox(
         }
     }
 }
+
+/** True when [query] is blank or [text] contains it, ignoring case. Shared by [ComboBox] and [Command]. */
+internal fun matchesQuery(text: String, query: String): Boolean =
+    query.isBlank() || text.contains(query, ignoreCase = true)
+
+/** Options matching [query] (all of them when it is blank), in their original order. */
+internal fun filterOptions(options: List<String>, query: String): List<String> =
+    if (query.isBlank()) options else options.filter { matchesQuery(it, query) }
