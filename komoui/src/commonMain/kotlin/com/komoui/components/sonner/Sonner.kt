@@ -64,6 +64,8 @@ fun Sonner(
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
     val (containerColor, contentColor, actionContentColor, border) = resolveSonnerColors(variant, styles)
+    // Filled variants draw action/dismiss as plain tinted text and icon, since outline buttons clash with the fill.
+    val filled = variant == SonnerVariant.Destructive || variant == SonnerVariant.Success
     Snackbar(
         modifier = modifier
             .semantics { liveRegion = LiveRegionMode.Polite }
@@ -71,7 +73,7 @@ fun Sonner(
             .border(1.dp, border, RoundedCornerShape(radius.lg)),
         action = if (actionLabel != null && onActionClick != null) {
             {
-                if (variant == SonnerVariant.Destructive) {
+                if (filled) {
                     Box(
                         modifier = Modifier
                             .padding(end = 8.dp)
@@ -82,7 +84,7 @@ fun Sonner(
                             )
                             .minimumInteractiveComponentSize()
                     ) {
-                        Text(actionLabel, color = styles.destructiveForeground)
+                        Text(actionLabel, color = contentColor)
                     }
                 } else {
                     Button(
@@ -97,7 +99,7 @@ fun Sonner(
         } else null,
         dismissAction = if (onDismiss != null) {
             {
-                if (variant == SonnerVariant.Destructive) {
+                if (filled) {
                     Box(
                         modifier = Modifier
                             .padding(end = 16.dp)
@@ -111,7 +113,7 @@ fun Sonner(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = MaterialTheme.komoStrings.close,
-                            tint = styles.destructiveForeground
+                            tint = contentColor
                         )
                     }
                 } else {
@@ -183,10 +185,10 @@ private fun resolveSonnerColors(
         border = styles.destructive
     )
     SonnerVariant.Success -> SonnerColors(
-        containerColor = styles.snackbar,
-        contentColor = Color(0xFF15803D),
-        actionContentColor = styles.mutedForeground,
-        border = Color(0xFF22C55E)
+        containerColor = Color(0xFF16A34A),
+        contentColor = Color.White,
+        actionContentColor = Color.White,
+        border = Color(0xFF16A34A)
     )
     SonnerVariant.Info -> SonnerColors(
         containerColor = styles.snackbar,

@@ -14,7 +14,8 @@ import kotlinx.coroutines.ensureActive
  *
  * - [Default] uses the standard snackbar colors from the theme.
  * - [Destructive] uses destructive/error colors to indicate a failure.
- * - [Success]/[Info]/[Warning] tint the border and content to match shadcn's rich-color toasts.
+ * - [Success] fills the container green with white content.
+ * - [Info]/[Warning] tint the border and content to match shadcn's rich-color toasts.
  * - [Loading] uses neutral colors, intended for in-progress notifications.
  */
 enum class SonnerVariant {

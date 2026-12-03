@@ -1,5 +1,7 @@
 package com.komoui.demo.pages.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -79,38 +81,41 @@ fun SonnerPage() {
         }
 
         ContentPageWithTitle("4. Sonner promise") {
-            Button(
-                onClick = {
-                    scope.launch {
-                        SonnerProvider.promise(
-                            loading = "Saving changes...",
-                            success = { "Changes saved" },
-                            error = { "Could not save changes" },
-                        ) {
-                            delay(2000)
+            // The page container is a Box, so the two buttons need their own Row.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            SonnerProvider.promise(
+                                loading = "Saving changes...",
+                                success = { "Changes saved" },
+                                error = { "Could not save changes" },
+                            ) {
+                                delay(2000)
+                            }
                         }
                     }
+                ) {
+                    Text("Promise success")
                 }
-            ) {
-                Text("Promise success")
-            }
 
-            Button(
-                variant = ButtonVariant.Destructive,
-                onClick = {
-                    scope.launch {
-                        SonnerProvider.promise<Unit>(
-                            loading = "Saving changes...",
-                            success = { "Changes saved" },
-                            error = { "Could not save changes" },
-                        ) {
-                            delay(2000)
-                            error("Request failed")
+                Button(
+                    variant = ButtonVariant.Destructive,
+                    onClick = {
+                        scope.launch {
+                            SonnerProvider.promise<Unit>(
+                                loading = "Saving changes...",
+                                success = { "Changes saved" },
+                                error = { "Could not save changes" },
+                            ) {
+                                delay(2000)
+                                error("Request failed")
+                            }
                         }
                     }
+                ) {
+                    Text("Promise error")
                 }
-            ) {
-                Text("Promise error")
             }
         }
     }
