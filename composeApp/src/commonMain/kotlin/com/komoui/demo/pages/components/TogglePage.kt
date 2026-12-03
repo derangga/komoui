@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.FormatAlignCenter
-import androidx.compose.material.icons.filled.FormatAlignLeft
-import androidx.compose.material.icons.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatUnderlined
@@ -110,9 +110,9 @@ fun TogglePage() {
                     onValuesChange = { alignment = it },
                     variant = ToggleVariant.Outline
                 ) {
-                    ToggleGroupItem("left") { Icon(Icons.Default.FormatAlignLeft, "Align left", Modifier.size(16.dp)) }
+                    ToggleGroupItem("left") { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, "Align left", Modifier.size(16.dp)) }
                     ToggleGroupItem("center") { Icon(Icons.Default.FormatAlignCenter, "Align center", Modifier.size(16.dp)) }
-                    ToggleGroupItem("right") { Icon(Icons.Default.FormatAlignRight, "Align right", Modifier.size(16.dp)) }
+                    ToggleGroupItem("right") { Icon(Icons.AutoMirrored.Filled.FormatAlignRight, "Align right", Modifier.size(16.dp)) }
                 }
                 Text(
                     text = "Selected: ${alignment.joinToString().ifEmpty { "none" }}",

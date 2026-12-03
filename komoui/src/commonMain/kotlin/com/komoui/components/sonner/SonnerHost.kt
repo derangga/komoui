@@ -4,7 +4,6 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -58,17 +57,14 @@ fun SonnerHost(
                 } else null
 
                 // SnackbarHost keys its content per snackbar, so each toast gets a fresh swipe state.
-                val swipeState = rememberSwipeToDismissBoxState(
-                    confirmValueChange = { value ->
-                        if (value != SwipeToDismissBoxValue.Settled) data.dismiss()
-                        true
-                    }
-                )
+                val swipeState = rememberSwipeToDismissBoxState()
                 SwipeToDismissBox(
                     state = swipeState,
                     backgroundContent = {},
                     enableDismissFromStartToEnd = v.dismissible,
-                    enableDismissFromEndToStart = v.dismissible
+                    enableDismissFromEndToStart = v.dismissible,
+                    // Called once the swipe has settled in a dismissed direction.
+                    onDismiss = { data.dismiss() }
                 ) {
                     Sonner(
                         title = v.message,
