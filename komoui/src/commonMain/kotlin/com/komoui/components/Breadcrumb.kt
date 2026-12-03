@@ -112,7 +112,9 @@ fun Breadcrumb(
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        // The ellipsis slot is 48dp tall for touch; center the text slots against it.
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         slots.forEachIndexed { slotIndex, slot ->
             // The separator trails its slot so a wrapped line never starts with one.
