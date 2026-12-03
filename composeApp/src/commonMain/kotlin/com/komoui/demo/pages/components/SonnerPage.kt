@@ -54,7 +54,9 @@ fun SonnerPage() {
                         SonnerProvider.showMessage(
                             "This is a snackbar",
                             "Something important just happened.",
-                            action = SonnerAction("Action") {}
+                            action = SonnerAction("Action") {
+                                scope.launch { SonnerProvider.showMessage("Action clicked") }
+                            }
                         )
                     }
                 }

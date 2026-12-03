@@ -3,6 +3,9 @@ package com.komoui.components.sonner
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,7 +36,8 @@ fun rememberSonnerHostState(): SnackbarHostState {
  * A [SnackbarHost] wrapper that renders [SonnerVisualsImpl] visuals using the [Sonner] composable.
  *
  * When the snackbar data contains [SonnerVisualsImpl], it delegates rendering to [Sonner].
- * For all other visuals, it falls back to the default Material 3 [Snackbar].
+ * Each Sonner can be dismissed by swiping it sideways. For all other visuals, it falls back to
+ * the default Material 3 [Snackbar].
  *
  * @param hostState The [SnackbarHostState] used to control snackbar display.
  * @param modifier The [Modifier] to apply to the host.
@@ -53,14 +57,23 @@ fun SonnerHost(
                     { data.performAction() }
                 } else null
 
-                Sonner(
-                    title = v.message,
-                    subtitle = v.subMessage,
-                    actionLabel = v.actionLabel,
-                    variant = v.variant,
-                    onActionClick = onActionClick,
-                    onDismiss = onDismiss
+                // SnackbarHost keys its content per snackbar, so each toast gets a fresh swipe state.
+                val swipeState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { value ->
+                        if (value != SwipeToDismissBoxValue.Settled) data.dismiss()
+                        true
+                    }
                 )
+                SwipeToDismissBox(state = swipeState, backgroundContent = {}) {
+                    Sonner(
+                        title = v.message,
+                        subtitle = v.subMessage,
+                        actionLabel = v.actionLabel,
+                        variant = v.variant,
+                        onActionClick = onActionClick,
+                        onDismiss = onDismiss
+                    )
+                }
             }
 
             else -> Snackbar(data)
