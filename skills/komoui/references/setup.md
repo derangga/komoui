@@ -8,7 +8,7 @@
 | Compose Multiplatform | 1.10.2 | 1.13.x |
 | Targets | Android, iOS | Android, iOS, desktop (JVM), web (wasmJs) |
 
-Android needs `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`. KomoUI 0.5.0 also needs `compileSdk` 37.1 and Android Gradle Plugin 8.13 or newer, and drops the `iosX64` simulator target.
+Android needs `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`. KomoUI 0.5.0 also needs `compileSdk` 37.1 and Android Gradle Plugin 9.1.0 or newer, and drops the `iosX64` simulator target.
 
 ## Dependency
 

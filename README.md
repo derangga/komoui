@@ -17,7 +17,7 @@ KomoUI brings a clean, modern component system to Compose Multiplatform:
 
 - Kotlin 2.4.x
 - Compose Multiplatform 1.13.x
-- Android: `compileSdk` 37.1 (required by Compose 1.13) and Android Gradle Plugin 8.13 or newer
+- Android: `compileSdk` 37.1 (required by Compose 1.13) and Android Gradle Plugin 9.1.0 or newer
 - Android: `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`.
 - iOS: arm64, simulatorArm64 (Compose 1.13 dropped the Intel simulator target `iosX64`)
 - Desktop: JVM. Remote images in `Avatar` load through the Ktor Java engine.
