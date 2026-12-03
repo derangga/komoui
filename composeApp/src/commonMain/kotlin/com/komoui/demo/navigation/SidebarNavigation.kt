@@ -1,9 +1,10 @@
 package com.komoui.demo.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import com.komoui.demo.SidebarRoute
 import com.komoui.demo.pages.sidebar.DashboardPage
 import com.komoui.demo.pages.sidebar.ProjectPage
@@ -14,14 +15,16 @@ fun SidebarNavigation(navController: NavHostController) {
     NavHost(
         navController = navController,
         startDestination = SidebarRoute.Dashboard.path,
+        // Keeps a sliding page from painting over a docked sidebar.
+        modifier = Modifier.clipToBounds(),
     ) {
-        composable(SidebarRoute.Dashboard.path) {
+        opaqueComposable(SidebarRoute.Dashboard.path) {
             DashboardPage(navController)
         }
-        composable(SidebarRoute.Project.path) {
+        opaqueComposable(SidebarRoute.Project.path) {
             ProjectPage(navController)
         }
-        composable(SidebarRoute.Task.path) {
+        opaqueComposable(SidebarRoute.Task.path) {
             TaskPage(navController)
         }
     }

@@ -2,6 +2,7 @@ package com.komoui.demo.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -9,7 +10,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import com.komoui.demo.MainRoute
 import com.komoui.demo.pages.components.AccordionPage
 import com.komoui.demo.pages.components.AlertDialogPage
@@ -71,150 +71,151 @@ fun ComponentNavigation(
     NavHost(
         navController = childNav,
         startDestination = MainRoute.HomePage.path,
-        modifier = modifier
+        // Keeps a sliding page from painting over a docked sidebar.
+        modifier = modifier.clipToBounds()
     ) {
-        composable(MainRoute.HomePage.path) {
+        opaqueComposable(MainRoute.HomePage.path) {
             HomePage(parentNav)
         }
-        composable(MainRoute.Button.path) {
+        opaqueComposable(MainRoute.Button.path) {
             ButtonPage()
         }
-        composable(MainRoute.Accordion.path) {
+        opaqueComposable(MainRoute.Accordion.path) {
             AccordionPage()
         }
-        composable(MainRoute.Alert.path) {
+        opaqueComposable(MainRoute.Alert.path) {
             AlertPage()
         }
-        composable(MainRoute.AspectRatio.path) {
+        opaqueComposable(MainRoute.AspectRatio.path) {
             AspectRatioPage()
         }
-        composable(MainRoute.Dialog.path) {
+        opaqueComposable(MainRoute.Dialog.path) {
             AlertDialogPage()
         }
-        composable(MainRoute.Avatar.path) {
+        opaqueComposable(MainRoute.Avatar.path) {
             AvatarPage()
         }
-        composable(MainRoute.Badge.path) {
+        opaqueComposable(MainRoute.Badge.path) {
             BadgePage()
         }
-        composable(MainRoute.Breadcrumb.path) {
+        opaqueComposable(MainRoute.Breadcrumb.path) {
             BreadcrumbPage()
         }
-        composable(MainRoute.ButtonGroup.path) {
+        opaqueComposable(MainRoute.ButtonGroup.path) {
             ButtonGroupPage()
         }
-        composable(MainRoute.Calendar.path) {
+        opaqueComposable(MainRoute.Calendar.path) {
             CalendarPage()
         }
-        composable(MainRoute.Card.path) {
+        opaqueComposable(MainRoute.Card.path) {
             CardPage(childNav)
         }
-        composable(MainRoute.CardPlayground.path) {
+        opaqueComposable(MainRoute.CardPlayground.path) {
             CardPlaygroundPage()
         }
-        composable(MainRoute.Carousel.path) {
+        opaqueComposable(MainRoute.Carousel.path) {
             CarouselPage()
         }
-        composable(MainRoute.Chart.path) {
+        opaqueComposable(MainRoute.Chart.path) {
             ChartPage()
         }
-        composable(MainRoute.Checkbox.path) {
+        opaqueComposable(MainRoute.Checkbox.path) {
             CheckboxPage()
         }
-        composable(MainRoute.Collapsible.path) {
+        opaqueComposable(MainRoute.Collapsible.path) {
             CollapsiblePage()
         }
-        composable(MainRoute.ComboBox.path) {
+        opaqueComposable(MainRoute.ComboBox.path) {
             ComboBoxPage()
         }
-        composable(MainRoute.DataTable.path) {
+        opaqueComposable(MainRoute.DataTable.path) {
             DataTablePage()
         }
-        composable(MainRoute.DatePicker.path) {
+        opaqueComposable(MainRoute.DatePicker.path) {
             DatePickerPage()
         }
-        composable(MainRoute.DropDown.path) {
+        opaqueComposable(MainRoute.DropDown.path) {
             DropDownPage()
         }
-        composable(MainRoute.Empty.path) {
+        opaqueComposable(MainRoute.Empty.path) {
             EmptyPage()
         }
-        composable(MainRoute.Field.path) {
+        opaqueComposable(MainRoute.Field.path) {
             FieldPage()
         }
-        composable(MainRoute.HoverCard.path) {
+        opaqueComposable(MainRoute.HoverCard.path) {
             HoverCardPage()
         }
-        composable(MainRoute.Input.path) {
+        opaqueComposable(MainRoute.Input.path) {
             InputPage()
         }
-        composable(MainRoute.InputGroup.path) {
+        opaqueComposable(MainRoute.InputGroup.path) {
             InputGroupPage()
         }
-        composable(MainRoute.InputOTP.path) {
+        opaqueComposable(MainRoute.InputOTP.path) {
             InputOTPPage()
         }
-        composable(MainRoute.Kbd.path) {
+        opaqueComposable(MainRoute.Kbd.path) {
             KbdPage()
         }
-        composable(MainRoute.Pagination.path) {
+        opaqueComposable(MainRoute.Pagination.path) {
             PaginationPage()
         }
-        composable(MainRoute.Popover.path) {
+        opaqueComposable(MainRoute.Popover.path) {
             PopoverPage()
         }
-        composable(MainRoute.Progress.path) {
+        opaqueComposable(MainRoute.Progress.path) {
             ProgressPage()
         }
-        composable(MainRoute.RadioButton.path) {
+        opaqueComposable(MainRoute.RadioButton.path) {
             RadioButtonPage()
         }
-        composable(MainRoute.ScrollArea.path) {
+        opaqueComposable(MainRoute.ScrollArea.path) {
             ScrollAreaPage()
         }
-        composable(MainRoute.Select.path) {
+        opaqueComposable(MainRoute.Select.path) {
             SelectPage()
         }
-        composable(MainRoute.Separator.path) {
+        opaqueComposable(MainRoute.Separator.path) {
             SeparatorPage()
         }
-        composable(MainRoute.Sheet.path) {
+        opaqueComposable(MainRoute.Sheet.path) {
             SheetPage()
         }
-        composable(MainRoute.Sidebar.path) {
+        opaqueComposable(MainRoute.Sidebar.path) {
             SidebarCollectionPage(parentNav)
         }
-        composable(MainRoute.Sonner.path) {
+        opaqueComposable(MainRoute.Sonner.path) {
             SonnerPage()
         }
-        composable(MainRoute.Skeleton.path) {
+        opaqueComposable(MainRoute.Skeleton.path) {
             SkeletonPage()
         }
-        composable(MainRoute.Slider.path) {
+        opaqueComposable(MainRoute.Slider.path) {
             SliderPage()
         }
-        composable(MainRoute.Spinner.path) {
+        opaqueComposable(MainRoute.Spinner.path) {
             SpinnerPage()
         }
-        composable(MainRoute.Switch.path) {
+        opaqueComposable(MainRoute.Switch.path) {
             SwitchPage()
         }
-        composable(MainRoute.Tabs.path) {
+        opaqueComposable(MainRoute.Tabs.path) {
             TabsPage()
         }
-        composable(MainRoute.Textarea.path) {
+        opaqueComposable(MainRoute.Textarea.path) {
             TextareaPage()
         }
-        composable(MainRoute.TimePicker.path) {
+        opaqueComposable(MainRoute.TimePicker.path) {
             TimePickerPage()
         }
-        composable(MainRoute.Toggle.path) {
+        opaqueComposable(MainRoute.Toggle.path) {
             TogglePage()
         }
-        composable(MainRoute.Tooltip.path) {
+        opaqueComposable(MainRoute.Tooltip.path) {
             TooltipPage()
         }
-        composable(MainRoute.Themes.path) {
+        opaqueComposable(MainRoute.Themes.path) {
             ThemesPage(viewModel<ThemesViewModel>(factory = viewModelFactory {
                 initializer {
                     ThemesViewModel(
