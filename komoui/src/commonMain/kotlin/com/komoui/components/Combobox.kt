@@ -103,11 +103,7 @@ fun ComboBox(
     }
 
     val filteredOptions = remember(options, searchText) {
-        if (searchText.isBlank()) {
-            options
-        } else {
-            options.filter { it.contains(searchText, ignoreCase = true) }
-        }
+        filterComboboxOptions(options, searchText)
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -285,3 +281,7 @@ fun ComboBox(
         }
     }
 }
+
+/** Options containing [query] (case-insensitive); a blank query keeps every option. */
+internal fun filterComboboxOptions(options: List<String>, query: String): List<String> =
+    if (query.isBlank()) options else options.filter { it.contains(query, ignoreCase = true) }

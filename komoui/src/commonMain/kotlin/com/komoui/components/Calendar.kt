@@ -163,12 +163,12 @@ data class YearMonth(val year: Int, val month: Month) {
 }
 
 // Helper function to check if a year is a leap year
-private fun isLeapYear(year: Int): Boolean {
+internal fun isLeapYear(year: Int): Boolean {
     return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
 // Helper function to get month length
-private fun Month.length(isLeapYear: Boolean): Int {
+internal fun Month.length(isLeapYear: Boolean): Int {
     return when (this) {
         Month.FEBRUARY -> if (isLeapYear) 29 else 28
         Month.APRIL, Month.JUNE, Month.SEPTEMBER, Month.NOVEMBER -> 30
@@ -179,7 +179,7 @@ private fun Month.length(isLeapYear: Boolean): Int {
 /**
  * Converts a [DayOfWeek] to a Sunday-start index (Sunday=0, Monday=1, ..., Saturday=6).
  */
-private fun DayOfWeek.toSundayStartIndex(): Int = when (this) {
+internal fun DayOfWeek.toSundayStartIndex(): Int = when (this) {
     DayOfWeek.SUNDAY -> 0
     DayOfWeek.MONDAY -> 1
     DayOfWeek.TUESDAY -> 2
@@ -188,6 +188,38 @@ private fun DayOfWeek.toSundayStartIndex(): Int = when (this) {
     DayOfWeek.FRIDAY -> 5
     DayOfWeek.SATURDAY -> 6
 }
+
+/** Number of grid cells for a month: leading blanks plus days, rounded up to whole weeks. */
+internal fun calendarCellCount(leadingEmptyDays: Int, daysInMonth: Int): Int =
+    ((leadingEmptyDays + daysInMonth + 6) / 7) * 7
+
+/** Whether [date] may be picked under [mode], given today's date. */
+internal fun isDateSelectable(date: LocalDate, today: LocalDate, mode: DateSelectionMode): Boolean =
+    when (mode) {
+        DateSelectionMode.All -> true
+        DateSelectionMode.PastOrToday -> date <= today
+        DateSelectionMode.FutureOrToday -> date >= today
+    }
+
+/** In-progress range selection. [complete] is true once both ends are chosen. */
+internal data class RangeSelectionState(
+    val start: LocalDate? = null,
+    val end: LocalDate? = null,
+    val complete: Boolean = false,
+)
+
+/**
+ * Next state after clicking [clicked]. The first click (or any click after a complete range)
+ * starts a new range; the second click completes it, swapping the ends if it is earlier.
+ */
+internal fun RangeSelectionState.afterClick(clicked: LocalDate): RangeSelectionState =
+    if (complete || start == null) {
+        RangeSelectionState(clicked, clicked, false)
+    } else if (clicked < start) {
+        RangeSelectionState(clicked, start, true)
+    } else {
+        RangeSelectionState(start, clicked, true)
+    }
 
 /**
  * A Jetpack Compose Calendar component for KomoUI.
@@ -421,8 +453,7 @@ fun Calendar(
             val daysInPreviousMonth = previousMonth.lengthOfMonth()
 
             // Calculate total cells to display (always full weeks)
-            val totalActiveDays = leadingEmptyDays + daysInMonth
-            val totalCells = ((totalActiveDays + 6) / 7) * 7
+            val totalCells = calendarCellCount(leadingEmptyDays, daysInMonth)
             val numRows = totalCells / 7
 
             val cellBgStyle = colors.dateCellBgStyle
@@ -472,11 +503,7 @@ fun Calendar(
                             val isToday = date == today
 
                             // Logic for date clickability based on dateSelectionMode
-                            val isClickable = enabled && when (dateSelectionMode) {
-                                DateSelectionMode.All -> true
-                                DateSelectionMode.PastOrToday -> date <= today
-                                DateSelectionMode.FutureOrToday -> date >= today
-                            }
+                            val isClickable = enabled && isDateSelectable(date, today, dateSelectionMode)
 
                             val interactionSource = remember(date) { MutableInteractionSource() }
                             val isPressed = interactionSource.collectIsPressedAsState().value
@@ -577,24 +604,14 @@ fun Calendar(
                                                 selectionMode.onDateSelected(date)
                                             }
                                             is CalendarSelectionMode.Range -> {
-                                                if (rangeComplete || rangeStart == null) {
-                                                    // Start new range
-                                                    rangeStart = date
-                                                    rangeEnd = date
-                                                    rangeComplete = false
-                                                } else {
-                                                    // Complete the range
-                                                    val start = rangeStart!!
-                                                    if (date < start) {
-                                                        // Auto-swap: clicked date becomes start
-                                                        rangeEnd = start
-                                                        rangeStart = date
-                                                    } else {
-                                                        rangeEnd = date
-                                                    }
-                                                    rangeComplete = true
+                                                val next = RangeSelectionState(rangeStart, rangeEnd, rangeComplete)
+                                                    .afterClick(date)
+                                                rangeStart = next.start
+                                                rangeEnd = next.end
+                                                rangeComplete = next.complete
+                                                if (next.complete) {
                                                     selectionMode.onRangeSelected(
-                                                        DateRange(rangeStart!!, rangeEnd!!)
+                                                        DateRange(next.start!!, next.end!!)
                                                     )
                                                 }
                                             }

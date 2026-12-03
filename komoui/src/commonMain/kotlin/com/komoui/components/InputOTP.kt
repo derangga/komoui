@@ -129,21 +129,12 @@ fun InputOTP(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    // Numeric keyboard types only ever hold digits, applied to both display and input so an
-    // external value with non-digits (or pasted whitespace/emoji) is filtered, not just truncated.
-    val filterForKeyboard: (String) -> String = { raw ->
-        when (keyboardType) {
-            KeyboardType.Number, KeyboardType.NumberPassword, KeyboardType.Decimal ->
-                raw.filter { it.isDigit() }
-            else -> raw
-        }
-    }
-    val sanitized = filterForKeyboard(value).take(length)
+    val sanitized = sanitizeOtp(value, keyboardType, length)
 
     BasicTextField(
         value = sanitized,
         onValueChange = { new ->
-            val filtered = filterForKeyboard(new).take(length)
+            val filtered = sanitizeOtp(new, keyboardType, length)
             if (filtered != sanitized) onValueChange(filtered)
         },
         modifier = modifier
@@ -191,6 +182,20 @@ fun InputOTP(
           }
         }
     )
+}
+
+/**
+ * Numeric keyboard types only ever hold digits, applied to both display and input so an
+ * external value with non-digits (or pasted whitespace/emoji) is filtered, not just truncated.
+ * The result is then cut to [length].
+ */
+internal fun sanitizeOtp(raw: String, keyboardType: KeyboardType, length: Int): String {
+    val filtered = when (keyboardType) {
+        KeyboardType.Number, KeyboardType.NumberPassword, KeyboardType.Decimal ->
+            raw.filter { it.isDigit() }
+        else -> raw
+    }
+    return filtered.take(length)
 }
 
 @Composable

@@ -62,11 +62,7 @@ fun Slider(
         track = {
             val trackColor = if (enabled) colors.track else colors.track.copy(alpha = 0.5f)
             val activeTrackColor = if (enabled) colors.activeTrack else colors.activeTrack.copy(alpha = 0.5f)
-            // Fraction of the active track; guard the empty range and clamp out-of-range values,
-            // since fillMaxWidth() requires a 0..1 fraction.
-            val span = valueRange.endInclusive - valueRange.start
-            val activeTrackWidthFraction =
-                if (span == 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
+            val activeTrackWidthFraction = sliderActiveFraction(value, valueRange)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -84,6 +80,15 @@ fun Slider(
             }
         }
     )
+}
+
+/**
+ * Fraction (0..1) of the track that is active. Guards the empty range and clamps out-of-range
+ * values, since fillMaxWidth() requires a 0..1 fraction.
+ */
+internal fun sliderActiveFraction(value: Float, valueRange: ClosedFloatingPointRange<Float>): Float {
+    val span = valueRange.endInclusive - valueRange.start
+    return if (span == 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
 }
 
 /** Colors used by a [Slider]. Disabled states are derived at 50% alpha. */
