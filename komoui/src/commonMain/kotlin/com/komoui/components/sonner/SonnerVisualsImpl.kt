@@ -30,8 +30,8 @@ enum class SonnerVariant {
 /**
  * Implementation of [SnackbarVisuals] that carries Sonner-specific data.
  *
- * Extends the standard snackbar visuals with a [subMessage] for secondary text
- * and a [variant] to control the visual styling.
+ * Extends the standard snackbar visuals with a [subMessage] for secondary text,
+ * a [variant] to control the visual styling and a [dismissible] flag for swiping.
  *
  * @property message The primary message to display.
  * @property actionLabel Optional label for the action button.
@@ -39,6 +39,7 @@ enum class SonnerVariant {
  * @property duration The display duration of the snackbar.
  * @property subMessage Optional secondary message displayed below the primary message.
  * @property variant The visual variant, either [SonnerVariant.Default] or [SonnerVariant.Destructive].
+ * @property dismissible Whether the user can swipe the snackbar away.
  */
 data class SonnerVisualsImpl(
     override val message: String,
@@ -46,7 +47,8 @@ data class SonnerVisualsImpl(
     override val withDismissAction: Boolean,
     override val duration: SnackbarDuration,
     val subMessage: String? = null,
-    val variant: SonnerVariant = SonnerVariant.Default
+    val variant: SonnerVariant = SonnerVariant.Default,
+    val dismissible: Boolean = true
 ) : SnackbarVisuals
 
 /**
@@ -69,7 +71,8 @@ suspend fun SnackbarHostState.showSonner(event: SonnerEvent): SnackbarResult {
         actionLabel = event.action?.actionText,
         withDismissAction = event.withDismissAction,
         duration = event.duration,
-        variant = event.variant
+        variant = event.variant,
+        dismissible = event.dismissible
     )
     val dismissOn = event.dismissOn
     val result = if (dismissOn == null) {

@@ -36,8 +36,8 @@ fun rememberSonnerHostState(): SnackbarHostState {
  * A [SnackbarHost] wrapper that renders [SonnerVisualsImpl] visuals using the [Sonner] composable.
  *
  * When the snackbar data contains [SonnerVisualsImpl], it delegates rendering to [Sonner].
- * Each Sonner can be dismissed by swiping it sideways. For all other visuals, it falls back to
- * the default Material 3 [Snackbar].
+ * A Sonner can be dismissed by swiping it sideways unless [SonnerVisualsImpl.dismissible] is false.
+ * For all other visuals, it falls back to the default Material 3 [Snackbar].
  *
  * @param hostState The [SnackbarHostState] used to control snackbar display.
  * @param modifier The [Modifier] to apply to the host.
@@ -64,7 +64,12 @@ fun SonnerHost(
                         true
                     }
                 )
-                SwipeToDismissBox(state = swipeState, backgroundContent = {}) {
+                SwipeToDismissBox(
+                    state = swipeState,
+                    backgroundContent = {},
+                    enableDismissFromStartToEnd = v.dismissible,
+                    enableDismissFromEndToStart = v.dismissible
+                ) {
                     Sonner(
                         title = v.message,
                         subtitle = v.subMessage,

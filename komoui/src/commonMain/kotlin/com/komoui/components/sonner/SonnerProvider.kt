@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * @property dismissOn When non-null, the snackbar is dismissed as soon as this job completes. If the
  * job completes while the snackbar is still queued behind another one, the snackbar is skipped and
  * never shown.
+ * @property dismissible Whether the user can swipe the snackbar away.
  */
 data class SonnerEvent(
     val message: String,
@@ -26,7 +27,8 @@ data class SonnerEvent(
     val withDismissAction: Boolean = false,
     val variant: SonnerVariant = SonnerVariant.Default,
     val duration: SnackbarDuration = SnackbarDuration.Short,
-    val dismissOn: Job? = null
+    val dismissOn: Job? = null,
+    val dismissible: Boolean = true
 )
 
 /**
@@ -96,7 +98,8 @@ object SonnerProvider {
      * Shows a loading toast while [block] runs, then replaces it with a success or error toast.
      *
      * The loading toast is dismissed (or skipped, if it is still queued) exactly when [block] ends,
-     * whether it succeeds, throws or is cancelled, and before the result toast is sent.
+     * whether it succeeds, throws or is cancelled, and before the result toast is sent. The user
+     * cannot swipe the loading toast away.
      *
      * A failure of [block] is shown as an error toast and returned as [Result.failure], so callers
      * in `scope.launch` do not crash. A [CancellationException] is never turned into a toast: it is
@@ -121,7 +124,8 @@ object SonnerProvider {
                     message = loading,
                     variant = SonnerVariant.Loading,
                     duration = SnackbarDuration.Indefinite,
-                    dismissOn = job
+                    dismissOn = job,
+                    dismissible = false
                 )
             )
             Result.success(block())
