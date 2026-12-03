@@ -8,6 +8,12 @@ if [ "$current_branch" != "master" ]; then
   exit 1
 fi
 
+# Clean tree guard: an uncommitted edit would be published in the release commit.
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "Error: tracked files have uncommitted changes. Commit or stash them before releasing."
+  exit 1
+fi
+
 # Prompt for version
 read -p "What is the new release version? (i.e. 1.0.0): " VERSION
 
@@ -38,11 +44,22 @@ fi
 git tag "$VERSION"
 
 # Prompt to push
-read -p "Tag $VERSION created, ready to release new version by pushing this tag? (y/n): " CONFIRM
+read -p "Tag $VERSION created, ready to release new version by pushing master and this tag? (y/n): " CONFIRM
 
+# --atomic: a rejected master push must not publish the tag.
 if [ "$CONFIRM" = "y" ] || [ "$CONFIRM" = "Y" ]; then
-  git push origin "$VERSION"
-  echo "Tag $VERSION pushed successfully."
+  if ! git push --atomic origin master "refs/tags/$VERSION"; then
+    echo "Error: push failed for master and tag $VERSION. Tag $VERSION still exists locally."
+    echo "First check whether the tag reached origin: git ls-remote --tags origin $VERSION"
+    echo "If it is listed, do not rerun: publishing may have started, or the version is taken."
+    echo "Otherwise fix the cause shown above, then delete the tag and rerun this script:"
+    echo "  git tag -d $VERSION"
+    echo "  git pull --rebase origin master"
+    echo "  ./release.sh"
+    echo "If the rebase conflicts, resolve it and 'git rebase --continue' (or 'git rebase --abort') before rerunning."
+    exit 1
+  fi
+  echo "master and tag $VERSION pushed successfully."
 else
-  echo "You can push the tag manually by: git push origin $VERSION"
+  echo "You can push manually by: git push --atomic origin master refs/tags/$VERSION"
 fi
