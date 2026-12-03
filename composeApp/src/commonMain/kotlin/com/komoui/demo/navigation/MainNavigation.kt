@@ -14,6 +14,7 @@ import com.komoui.demo.MainRoute
 import com.komoui.demo.pages.components.AccordionPage
 import com.komoui.demo.pages.components.AlertDialogPage
 import com.komoui.demo.pages.components.AlertPage
+import com.komoui.demo.pages.components.AspectRatioPage
 import com.komoui.demo.pages.components.AvatarPage
 import com.komoui.demo.pages.components.BadgePage
 import com.komoui.demo.pages.components.ButtonPage
@@ -76,6 +77,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Alert.path) {
             AlertPage()
+        }
+        composable(MainRoute.AspectRatio.path) {
+            AspectRatioPage()
         }
         composable(MainRoute.Dialog.path) {
             AlertDialogPage()

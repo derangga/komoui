@@ -20,6 +20,7 @@ sealed class MainRoute(val path: String) {
     data object Button : MainRoute("button")
     data object Accordion : MainRoute("accordion")
     data object Alert : MainRoute("alert")
+    data object AspectRatio : MainRoute("aspect-ratio")
     data object Dialog : MainRoute("dialog")
     data object Avatar : MainRoute("avatar")
     data object Badge : MainRoute("badge")

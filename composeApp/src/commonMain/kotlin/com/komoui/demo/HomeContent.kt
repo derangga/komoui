@@ -11,6 +11,7 @@ object HomeContent {
         Content("Button", MainRoute.Button.path),
         Content("Avatar", MainRoute.Avatar.path),
         Content("Alert Dialog, Dialog, Drawer", MainRoute.Dialog.path),
+        Content("Aspect Ratio", MainRoute.AspectRatio.path),
         Content("Badge", MainRoute.Badge.path),
         Content("Calendar", MainRoute.Calendar.path),
         Content("Card", MainRoute.Card.path),
