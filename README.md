@@ -18,7 +18,7 @@ KomoUI brings a clean, modern component system to Compose Multiplatform:
 - Kotlin 2.4.x
 - Compose Multiplatform 1.13.x
 - Android: `compileSdk` 37.1 (required by Compose 1.13) and Android Gradle Plugin 8.13 or newer
-- Android: `minSdk` 26 (the Calendar component uses `java.time` APIs available from API 26)
+- Android: `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`.
 - iOS: arm64, simulatorArm64 (Compose 1.13 dropped the Intel simulator target `iosX64`)
 - Desktop: JVM. Remote images in `Avatar` load through the Ktor Java engine.
 - Web: wasmJs in the browser. `LocalDate.format(pattern)` and `LocalDateTime.format(pattern)` support only the `y`, `M`, `d`, `H`, `h`, `m`, `s` and `a` tokens, with English names.
@@ -29,9 +29,11 @@ Add the dependency to your module's `build.gradle.kts`. The latest version lives
 
 ```kotlin
 dependencies {
-    implementation("io.github.derangga:komoui:0.3.0")
+    implementation("io.github.derangga:komoui:0.4.1")
 }
 ```
+
+Release 0.4.1 was built with Kotlin 2.2.20 and Compose Multiplatform 1.10.2. The requirements above, the desktop and web targets, and some components below arrive with the next release.
 
 iOS consumers can `import KomoUI` from the published XCFramework.
 
@@ -97,7 +99,21 @@ KomoTheme {
 
 ## Components
 
-Accordion · Alert · AlertDialog · Avatar · Badge · Button · Calendar · Card · Carousel · Charts (Bar/Line/Area) · Checkbox · Collapsible · Combobox · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Input · InputOTP · Popover · Progress · RadioButton · Select · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs
+Accordion · Alert · AlertDialog · AspectRatio · Avatar · Badge · Breadcrumb · Button · ButtonGroup · Calendar · Card · Carousel · Charts (Bar/Line/Area/Pie/Radial) · Checkbox · Collapsible · Combobox · DataTable · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Field · HoverCard · Input · InputGroup · InputOTP · Kbd · Label · Pagination · Popover · Progress · RadioButton · ScrollArea · Select · Separator · Sheet · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs · Textarea · TimePicker · Toggle · ToggleGroup · Tooltip
+
+## Use with AI agents
+
+KomoUI ships a skill that teaches coding agents how to set up and use the library. Install it into your project with the [skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add derangga/komoui#<your komoui version> --skill komoui
+```
+
+Pinning to your version keeps the skill matched to your dependency. Releases up to 0.4.1 contain no skill, so on those leave out the `#<version>` part:
+
+```bash
+npx skills add derangga/komoui --skill komoui
+```
 
 ## Migrating from `shadcn-ui-kmp`
 

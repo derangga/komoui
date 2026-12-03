@@ -1,6 +1,6 @@
 # Sidebar
 
-A composable, themeable sidebar for Compose Multiplatform.
+A composable, themeable sidebar for Compose Multiplatform. Everything is in `com.komoui.components.sidebar`.
 
 `Sidebar` and `SidebarInset` are placed as **siblings inside `SidebarProvider`**, and the provider arranges them as a `Row` on desktop or as a `ModalNavigationDrawer` on mobile (viewport < `SidebarDefaults.MobileBreakpoint`, default 768.dp).
 

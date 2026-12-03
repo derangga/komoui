@@ -25,7 +25,7 @@ KomoUI (`io.github.derangga:komoui`) is the rebranded continuation of `shadcn-ui
 | `com.shadcn.ui.utils.*` | `com.komoui.utils.*` |
 | `com.shadcn.ui.kmp.*` | `com.komoui.kmp.*` |
 
-A bulk find-and-replace on `com.shadcn.ui` → `com.komoui` covers all imports.
+A bulk find-and-replace on `com.shadcn.ui` → `com.komoui` covers all imports. From KomoUI 0.4.0 the toast package is `com.komoui.components.sonner`, so rename `sooner` to `sonner` when you move to 0.4.0 or newer.
 
 ## API renames
 

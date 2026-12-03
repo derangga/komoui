@@ -30,6 +30,7 @@ Releases go through `release.sh` (master only), which tags the version. A tag pu
 - Helpers are `internal` or `private`.
 - Write in `commonMain`. Add platform code only when a platform API requires it, through `expect`/`actual`.
 - Add a demo page for every new component. Match the style of a neighbouring page such as `ButtonPage.kt`.
+- Add every new public composable to the component index in `skills/komoui/SKILL.md`, the skill that library users install. `./check-skill.sh` fails otherwise.
 - Put pure logic (layout math, formatting, item calculation) in functions that `commonTest` can cover. See `PaginationItemsTest` and `TimePickerTest`.
 - Follow the neighbouring components for anything not listed here.
 

@@ -4,6 +4,14 @@ on:
     branches: [master]
   pull_request:
 jobs:
+  skill-check:
+    name: Consumer skill matches the library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: ./check-skill.sh
+
   android-host-tests:
     name: Android host tests (Robolectric)
     runs-on: ubuntu-latest
