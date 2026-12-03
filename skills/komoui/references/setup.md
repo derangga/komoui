@@ -2,13 +2,13 @@
 
 ## Requirements
 
-| | 0.4.1 | Next release |
+| | 0.4.1 | 0.5.0 |
 |---|---|---|
 | Kotlin | 2.2.20 | 2.4.x |
 | Compose Multiplatform | 1.10.2 | 1.13.x |
 | Targets | Android, iOS | Android, iOS, desktop (JVM), web (wasmJs) |
 
-Android needs `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`. The next release also needs `compileSdk` 37.1 and Android Gradle Plugin 8.13 or newer, and drops the `iosX64` simulator target.
+Android needs `minSdk` 24. Below API 26, enable [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring) if you use the date and time components, which rely on `java.time`. KomoUI 0.5.0 also needs `compileSdk` 37.1 and Android Gradle Plugin 8.13 or newer, and drops the `iosX64` simulator target.
 
 ## Dependency
 
@@ -28,7 +28,7 @@ In an Android-only app, put the `implementation` line in the app module's `depen
 
 Declare these yourself when your code uses their types, because KomoUI does not expose them to Android code:
 
-- `org.jetbrains.kotlinx:kotlinx-datetime` for `Calendar`, `DatePicker` and `TimePicker`. Use 0.7.1 with KomoUI 0.4.1, and 0.8.0 with the next release.
+- `org.jetbrains.kotlinx:kotlinx-datetime` for `Calendar`, `DatePicker` and `TimePicker`. Use 0.7.1 with KomoUI 0.4.1, and 0.8.0 with KomoUI 0.5.0.
 - `org.jetbrains.compose.material:material-icons-extended:1.7.3` for Material icons.
 
 ## Moving off `shadcn-ui-kmp`

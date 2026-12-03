@@ -29,11 +29,11 @@ Add the dependency to your module's `build.gradle.kts`. The latest version lives
 
 ```kotlin
 dependencies {
-    implementation("io.github.derangga:komoui:0.4.1")
+    implementation("io.github.derangga:komoui:0.5.0")
 }
 ```
 
-Release 0.4.1 was built with Kotlin 2.2.20 and Compose Multiplatform 1.10.2. The requirements above, the desktop and web targets, and some components below arrive with the next release.
+Release 0.4.1 was built with Kotlin 2.2.20 and Compose Multiplatform 1.10.2. The requirements above, the desktop and web targets, and some components below arrive with 0.5.0.
 
 iOS consumers can `import KomoUI` from the published XCFramework.
 
