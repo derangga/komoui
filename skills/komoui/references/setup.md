@@ -22,7 +22,7 @@ kotlin {
 }
 ```
 
-In an Android-only app, put the `implementation` line in the app module's `dependencies` block. iOS consumers of the XCFramework use `import KomoUI`.
+In an Android-only app, put the `implementation` line in the app module's `dependencies` block.
 
 ## Extra dependencies
 

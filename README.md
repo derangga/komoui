@@ -35,8 +35,6 @@ dependencies {
 
 Release 0.4.1 was built with Kotlin 2.2.20 and Compose Multiplatform 1.10.2. The requirements above, the desktop and web targets, and some components below arrive with 0.5.0.
 
-iOS consumers can `import KomoUI` from the published XCFramework.
-
 ## Quick Start
 
 Wrap your content in `KomoTheme` and start using components:

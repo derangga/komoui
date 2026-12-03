@@ -218,15 +218,6 @@ A bulk find-and-replace on `com.shadcn.ui` → `com.komoui` covers all imports. 
 
 Component composables (`Button`, `Card`, `Dialog`, `Calendar`, …) remain unprefixed and keep the same signatures.
 
-## iOS framework rename
-
-The XCFramework consumers `import` from has also been renamed:
-
-```diff
-- import shadcn_ui_kmpKit
-+ import KomoUI
-```
-
 ## Before / after — Gradle
 
 ```diff
