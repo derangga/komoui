@@ -40,6 +40,7 @@ import com.komoui.demo.pages.components.ProgressPage
 import com.komoui.demo.pages.components.RadioButtonPage
 import com.komoui.demo.pages.components.SelectPage
 import com.komoui.demo.pages.components.SeparatorPage
+import com.komoui.demo.pages.components.SheetPage
 import com.komoui.demo.pages.components.SidebarCollectionPage
 import com.komoui.demo.pages.components.SkeletonPage
 import com.komoui.demo.pages.components.SpinnerPage
@@ -156,6 +157,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Separator.path) {
             SeparatorPage()
+        }
+        composable(MainRoute.Sheet.path) {
+            SheetPage()
         }
         composable(MainRoute.Sidebar.path) {
             SidebarCollectionPage(parentNav)

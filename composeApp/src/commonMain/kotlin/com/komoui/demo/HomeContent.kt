@@ -34,6 +34,7 @@ object HomeContent {
         Content("Radio Button", MainRoute.RadioButton.path),
         Content("Select", MainRoute.Select.path),
         Content("Separator", MainRoute.Separator.path),
+        Content("Sheet", MainRoute.Sheet.path),
         Content("Sidebar", MainRoute.Sidebar.path),
         Content("Sonner", MainRoute.Sonner.path),
         Content("Skeleton", MainRoute.Skeleton.path),
