@@ -28,6 +28,7 @@ object HomeContent {
         Content("Dropdown", MainRoute.DropDown.path),
         Content("Empty", MainRoute.Empty.path),
         Content("Field", MainRoute.Field.path),
+        Content("Hover Card", MainRoute.HoverCard.path),
         Content("Input", MainRoute.Input.path),
         Content("Input OTP", MainRoute.InputOTP.path),
         Content("Kbd", MainRoute.Kbd.path),

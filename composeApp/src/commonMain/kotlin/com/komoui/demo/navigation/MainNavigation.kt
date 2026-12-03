@@ -34,6 +34,7 @@ import com.komoui.demo.pages.components.DatePickerPage
 import com.komoui.demo.pages.components.DropDownPage
 import com.komoui.demo.pages.components.EmptyPage
 import com.komoui.demo.pages.components.FieldPage
+import com.komoui.demo.pages.components.HoverCardPage
 import com.komoui.demo.pages.components.InputOTPPage
 import com.komoui.demo.pages.components.InputPage
 import com.komoui.demo.pages.components.KbdPage
@@ -143,6 +144,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Field.path) {
             FieldPage()
+        }
+        composable(MainRoute.HoverCard.path) {
+            HoverCardPage()
         }
         composable(MainRoute.Input.path) {
             InputPage()
