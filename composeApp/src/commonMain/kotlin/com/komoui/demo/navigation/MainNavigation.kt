@@ -33,6 +33,7 @@ import com.komoui.demo.pages.components.EmptyPage
 import com.komoui.demo.pages.components.FieldPage
 import com.komoui.demo.pages.components.InputOTPPage
 import com.komoui.demo.pages.components.InputPage
+import com.komoui.demo.pages.components.KbdPage
 import com.komoui.demo.pages.components.PaginationPage
 import com.komoui.demo.pages.components.PopoverPage
 import com.komoui.demo.pages.components.ProgressPage
@@ -134,6 +135,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.InputOTP.path) {
             InputOTPPage()
+        }
+        composable(MainRoute.Kbd.path) {
+            KbdPage()
         }
         composable(MainRoute.Pagination.path) {
             PaginationPage()

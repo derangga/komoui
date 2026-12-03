@@ -27,6 +27,7 @@ object HomeContent {
         Content("Field", MainRoute.Field.path),
         Content("Input", MainRoute.Input.path),
         Content("Input OTP", MainRoute.InputOTP.path),
+        Content("Kbd", MainRoute.Kbd.path),
         Content("Pagination", MainRoute.Pagination.path),
         Content("Popover", MainRoute.Popover.path),
         Content("Progress", MainRoute.Progress.path),

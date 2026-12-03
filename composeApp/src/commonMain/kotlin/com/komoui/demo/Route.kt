@@ -61,6 +61,7 @@ sealed class MainRoute(val path: String) {
 
 sealed class SidebarRoute(val path: String) {
     data object Dashboard : MainRoute("dashboard")
+    data object Kbd : MainRoute("kbd")
     data object Project : MainRoute("project")
     data object Task : MainRoute("task")
 }
