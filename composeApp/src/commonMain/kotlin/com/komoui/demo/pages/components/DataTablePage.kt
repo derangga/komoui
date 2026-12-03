@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.komoui.components.DataTable
 import com.komoui.components.DataTableColumn
+import com.komoui.components.DefaultPagination
 import com.komoui.components.sonner.SonnerProvider
 import com.komoui.themes.radius
 import com.komoui.themes.styles
@@ -123,7 +125,8 @@ private fun ControlledPageDemo() {
             modifier = Modifier.fillMaxWidth(),
             pageSize = 5,
             pageIndex = pageIndex,
-            onPageIndexChange = { pageIndex = it }
+            onPageIndexChange = { pageIndex = it },
+            pagination = { DefaultPagination(alignment = Alignment.End) }
         )
     }
 }

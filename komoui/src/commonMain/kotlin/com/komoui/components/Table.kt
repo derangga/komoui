@@ -8,10 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -299,45 +299,65 @@ interface PaginationScope {
 }
 
 /**
- * Default pagination control rendered when no `pagination` slot is supplied. Renders the numbered
- * [Pagination] aligned to the end. When [PaginationScope.pageSizeOptions] is non-empty, a
- * "Rows per page" [Select] is shown on the start side. The "Page X of Y" indicator is rendered
- * separately by [DataTable] in the summary row above.
+ * Default pagination control rendered when no `pagination` slot is supplied: the numbered
+ * [Pagination] on its own full-width row. The rows-per-page selector is rendered by [DataTable]
+ * in the summary row above, so it stays available with a custom slot too.
+ *
+ * @param alignment Horizontal position of the pager. Centered by default; pass e.g.
+ *      `pagination = { DefaultPagination(Alignment.End) }` to move it.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PaginationScope.DefaultPagination() {
-    val hasSizeOptions = pageSizeOptions.isNotEmpty()
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (hasSizeOptions) Arrangement.SpaceBetween else Arrangement.End,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        if (hasSizeOptions) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = MaterialTheme.komoStrings.rowsPerPage,
-                    color = MaterialTheme.styles.mutedForeground,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Select(
-                    options = pageSizeOptions,
-                    selectedOption = pageSize,
-                    onOptionSelected = ::setPageSize,
-                    label = { it.toString() },
-                    modifier = Modifier.width(88.dp)
-                )
-            }
-        }
+fun PaginationScope.DefaultPagination(alignment: Alignment.Horizontal = Alignment.CenterHorizontally) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = alignment) {
         Pagination(
             pageCount = pageCount,
             page = page + 1,
             onPageChange = { goTo(it - 1) }
         )
+    }
+}
+
+/** "Rows per page" label plus a compact outline button that opens the size options. */
+@Composable
+private fun RowsPerPagePicker(pageSize: Int, options: List<Int>, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = MaterialTheme.komoStrings.rowsPerPage,
+            color = MaterialTheme.styles.mutedForeground,
+            style = MaterialTheme.typography.bodySmall
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            trigger = {
+                Button(
+                    onClick = { expanded = true },
+                    variant = ButtonVariant.Outline,
+                    size = ButtonSize.Sm
+                ) {
+                    Text(pageSize.toString())
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        ) {
+            options.forEach { size ->
+                DropdownMenuItem(onClick = {
+                    expanded = false
+                    onSelect(size)
+                }) {
+                    Text(size.toString())
+                }
+            }
+        }
     }
 }
 
@@ -407,7 +427,7 @@ internal fun <T> sortedItems(
  * @param onPageSizeChange Observer callback fired when the user picks a new page size. The page
  *      index is adjusted so the first row of the current page stays visible
  *      (`pageIndex * oldSize / newSize`), and [onPageIndexChange] fires if it changed.
- * @param pageSizeOptions Page sizes offered by [DefaultPagination] in a "Rows per page" select.
+ * @param pageSizeOptions Page sizes offered by the "Rows per page" selector in the summary row.
  *      Empty (the default) hides the selector.
  * @param pageIndex Controlled current page (0-based). Pass non-null (with [onPageIndexChange]) to
  *      drive it externally. Out-of-range values are displayed coerced into `0 until pageCount`;
@@ -425,11 +445,12 @@ internal fun <T> sortedItems(
  * @param onRowClick Optional row click handler.
  * @param caption Optional caption text rendered below the table.
  * The footer below the table is laid out as two rows: a summary row showing "N of M
- * row(s) selected." on the left and "Page X of Y" on the right, followed by the
- * [pagination] slot which spans the full width below.
+ * row(s) selected." on the left (with [enableSelection]) and the rows-per-page selector on the
+ * right (with [pageSizeOptions]), followed by the [pagination] slot. The summary row is omitted
+ * when it would be empty.
  *
  * @param pagination Slot rendered as a full-width row below the summary line. Defaults to
- *      [DefaultPagination] (numbered pages, plus rows-per-page when [pageSizeOptions] is set). The slot receives a
+ *      [DefaultPagination] (numbered pages, centered; see its `alignment`). The slot receives a
  *      [PaginationScope] exposing page state and navigation actions, so callers can fully
  *      replace the pagination UI (e.g. numbered pages, jump-to controls).
  */
@@ -639,26 +660,26 @@ fun <T> DataTable(
             TableCaption(text = caption)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            if (enableSelection) {
-                Text(
-                    text = MaterialTheme.komoStrings.rowsSelected(selectedKeySet.size, sorted.size),
-                    color = styles.mutedForeground,
-                    style = MaterialTheme.typography.bodySmall
-                )
+        if (enableSelection || pageSizeOptions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (enableSelection) {
+                    Text(
+                        text = MaterialTheme.komoStrings.rowsSelected(selectedKeySet.size, sorted.size),
+                        color = styles.mutedForeground,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                if (pageSizeOptions.isNotEmpty()) {
+                    RowsPerPagePicker(effectivePageSize, pageSizeOptions, updatePageSize)
+                }
             }
-            Text(
-                text = MaterialTheme.komoStrings.pageIndicator(
-                    paginationScope.page + 1,
-                    paginationScope.pageCount,
-                ),
-                color = styles.mutedForeground,
-                style = MaterialTheme.typography.bodySmall
-            )
         }
         with(paginationScope) { pagination() }
     }
