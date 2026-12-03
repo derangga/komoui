@@ -21,6 +21,8 @@ data class KomoStrings(
     val collapsed: String = "Collapsed",
     val previous: String = "Previous",
     val next: String = "Next",
+    val currentPage: String = "Current page",
+    val more: String = "More",
     val noResults: String = "No results.",
     val noResultsFound: String = "No results found.",
     val searchPlaceholder: String = "Search options...",

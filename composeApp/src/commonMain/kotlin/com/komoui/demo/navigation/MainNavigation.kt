@@ -17,6 +17,7 @@ import com.komoui.demo.pages.components.AlertPage
 import com.komoui.demo.pages.components.AspectRatioPage
 import com.komoui.demo.pages.components.AvatarPage
 import com.komoui.demo.pages.components.BadgePage
+import com.komoui.demo.pages.components.BreadcrumbPage
 import com.komoui.demo.pages.components.ButtonGroupPage
 import com.komoui.demo.pages.components.ButtonPage
 import com.komoui.demo.pages.components.CalendarPage
@@ -94,6 +95,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.Badge.path) {
             BadgePage()
+        }
+        composable(MainRoute.Breadcrumb.path) {
+            BreadcrumbPage()
         }
         composable(MainRoute.ButtonGroup.path) {
             ButtonGroupPage()

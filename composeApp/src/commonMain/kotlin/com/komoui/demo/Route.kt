@@ -24,6 +24,7 @@ sealed class MainRoute(val path: String) {
     data object Dialog : MainRoute("dialog")
     data object Avatar : MainRoute("avatar")
     data object Badge : MainRoute("badge")
+    data object Breadcrumb : MainRoute("breadcrumb")
     data object ButtonGroup : MainRoute("button-group")
     data object Calendar : MainRoute("calendar")
     data object Card : MainRoute("card")
