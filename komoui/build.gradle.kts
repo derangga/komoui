@@ -91,7 +91,8 @@ kotlin {
             implementation(libs.coil.svg)
             implementation(libs.coil.network.ktor)
 
-            implementation(libs.kotlin.datetime)
+            // Public signatures take LocalDate and LocalTime.
+            api(libs.kotlin.datetime)
 
             implementation(libs.androidx.material.icons.extended)
         }
@@ -132,7 +133,6 @@ kotlin {
             // on common by default and will correctly pull the iOS artifacts of any
             // KMP dependencies declared in commonMain.
             implementation(libs.ktor.client.darwin)
-            implementation(libs.kotlin.datetime)
         }
 
         jvmMain.dependencies {

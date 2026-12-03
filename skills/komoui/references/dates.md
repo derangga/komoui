@@ -1,6 +1,6 @@
 # Dates and times
 
-These components use `kotlinx.datetime.LocalDate` and `LocalTime`. Add `kotlinx-datetime` to your module (see [setup.md](setup.md)). All of them are controlled: hold the value in your state and pass it back.
+These components use `kotlinx.datetime.LocalDate` and `LocalTime`. KomoUI 0.5.0 brings `kotlinx-datetime` with it. On 0.4.1, add it to your module (see [setup.md](setup.md)). All of them are controlled: hold the value in your state and pass it back.
 
 ## Date Picker
 
