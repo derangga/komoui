@@ -18,11 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoClickable
 
 /**
@@ -344,7 +340,7 @@ private fun RowsPerPagePicker(pageSize: Int, options: List<Int>, onSelect: (Int)
                     Text(pageSize.toString())
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
+                        imageVector = KomoIcons.KeyboardArrowDown,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -767,9 +763,9 @@ private fun SortableHeader(
         }
         if (clickable) {
             val icon = when {
-                !isActive -> Icons.Default.UnfoldMore
-                sort.direction == SortDirection.ASC -> Icons.Default.ArrowUpward
-                else -> Icons.Default.ArrowDownward
+                !isActive -> KomoIcons.UnfoldMore
+                sort.direction == SortDirection.ASC -> KomoIcons.ArrowUpward
+                else -> KomoIcons.ArrowDownward
             }
             Icon(
                 imageVector = icon,

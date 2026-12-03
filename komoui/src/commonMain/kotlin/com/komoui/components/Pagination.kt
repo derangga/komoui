@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +23,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 
 /** One slot of the pagination control: a page number or a gap. */
 internal sealed interface PaginationItem {
@@ -139,7 +137,7 @@ fun Pagination(
                 enabled = enabled && current > 1
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    imageVector = KomoIcons.KeyboardArrowLeft,
                     contentDescription = strings.previous
                 )
             }
@@ -177,7 +175,7 @@ fun Pagination(
                 enabled = enabled && current < pageCount
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = KomoIcons.KeyboardArrowRight,
                     contentDescription = strings.next
                 )
             }

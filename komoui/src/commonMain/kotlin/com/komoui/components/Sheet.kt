@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -54,6 +52,7 @@ import com.komoui.kmp.sheetDialogProperties
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 
 /** The screen edge a [Sheet] slides in from. */
 enum class SheetSide { Top, Right, Bottom, Left }
@@ -168,7 +167,7 @@ fun Sheet(
                             if (showCloseButton) {
                                 IconButton(onClick = onDismissRequest, size = ButtonSize.IconSm) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = KomoIcons.Close,
                                         contentDescription = MaterialTheme.komoStrings.close,
                                         tint = styles.mutedForeground
                                     )

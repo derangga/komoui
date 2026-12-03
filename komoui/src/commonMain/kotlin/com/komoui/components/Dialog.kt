@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -30,6 +28,7 @@ import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import androidx.compose.ui.window.Dialog as ComposeDialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -92,7 +91,7 @@ fun Dialog(
                             onClick = onDismissRequest
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = KomoIcons.Close,
                                 contentDescription = MaterialTheme.komoStrings.closeDialog,
                                 tint = styles.mutedForeground
                             )

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +42,7 @@ import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 
 /**
  * A Jetpack Compose Drawer (Bottom Sheet) component for KomoUI.
@@ -191,7 +190,7 @@ fun Drawer(
                                 size = ButtonSize.IconSm,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = KomoIcons.Close,
                                     contentDescription = MaterialTheme.komoStrings.close,
                                     tint = styles.mutedForeground
                                 )

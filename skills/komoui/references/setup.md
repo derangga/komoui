@@ -26,10 +26,10 @@ In an Android-only app, put the `implementation` line in the app module's `depen
 
 ## Extra dependencies
 
-Declare these yourself when your code uses their types. KomoUI does not expose material-icons-extended, and 0.4.1 does not expose kotlinx-datetime either:
+Declare these yourself when your code uses their types:
 
 - `org.jetbrains.kotlinx:kotlinx-datetime:0.7.1` for `Calendar` and `DatePicker`, with KomoUI 0.4.1 only. KomoUI 0.5.0 brings kotlinx-datetime 0.8.0 with it. If you keep your own declaration, use 0.8.0 or newer.
-- `org.jetbrains.compose.material:material-icons-extended:1.7.3` for Material icons.
+- `org.jetbrains.compose.material:material-icons-extended:1.7.3` for Material icons, with either KomoUI version. KomoUI 0.5.0 no longer depends on it.
 
 ## Moving off `shadcn-ui-kmp`
 

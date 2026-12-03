@@ -61,6 +61,8 @@ commonMain.dependencies {
 }
 ```
 
+KomoUI no longer depends on `material-icons-extended`, which your iOS code could use through KomoUI in 0.4.1. If your shared or iOS code uses Material icons without declaring it, add `org.jetbrains.compose.material:material-icons-extended:1.7.3`.
+
 ### DataTable
 
 **`pageSize` is now a controlled value.** Its type changed from `Int = 10` to `Int? = null`, and there is a new `initialPageSize: Int = 10`. A call such as `pageSize = 20` still compiles and still shows 20 rows per page. But the size is fixed by you: if you add the new `pageSizeOptions` selector, or call `setPageSize` in a custom pagination slot, the table keeps showing 20 rows until you update `pageSize`.

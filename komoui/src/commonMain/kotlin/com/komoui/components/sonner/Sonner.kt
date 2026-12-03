@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -35,6 +33,7 @@ import com.komoui.themes.KomoStyles
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoClickable
 
 /**
@@ -111,7 +110,7 @@ fun Sonner(
                             .minimumInteractiveComponentSize()
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            KomoIcons.Close,
                             contentDescription = MaterialTheme.komoStrings.close,
                             tint = contentColor
                         )
@@ -123,7 +122,7 @@ fun Sonner(
                         size = ButtonSize.Icon,
                         modifier = Modifier.padding(end = 8.dp)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = MaterialTheme.komoStrings.close)
+                        Icon(KomoIcons.Close, contentDescription = MaterialTheme.komoStrings.close)
                     }
                 }
             }

@@ -93,8 +93,6 @@ kotlin {
 
             // Public signatures take LocalDate and LocalTime.
             api(libs.kotlin.datetime)
-
-            implementation(libs.androidx.material.icons.extended)
         }
 
         commonTest.dependencies {

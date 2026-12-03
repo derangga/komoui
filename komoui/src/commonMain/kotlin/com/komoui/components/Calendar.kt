@@ -22,10 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +51,7 @@ import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoSelectable
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -357,7 +354,7 @@ fun Calendar(
             ) {
                 IconButton(onClick = { setMonth(currentMonth.minusMonths(1)) }, enabled = enabled) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Default.KeyboardArrowLeft,
+                        imageVector = KomoIcons.KeyboardArrowLeft,
                         contentDescription = "Previous Month",
                         tint = colors.leftIconTint
                     )
@@ -382,7 +379,7 @@ fun Calendar(
                                 color = colors.monthText
                             )
                             Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
+                                imageVector = KomoIcons.KeyboardArrowDown,
                                 contentDescription = "Select Month",
                                 tint = themeColors.foreground,
                                 modifier = Modifier.size(16.dp)
@@ -405,7 +402,7 @@ fun Calendar(
                                 color = colors.yearText
                             )
                             Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
+                                imageVector = KomoIcons.KeyboardArrowDown,
                                 contentDescription = "Select Year",
                                 tint = themeColors.foreground,
                                 modifier = Modifier.size(16.dp)
@@ -416,7 +413,7 @@ fun Calendar(
 
                 IconButton(onClick = { setMonth(currentMonth.plusMonths(1)) }, enabled = enabled) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
+                        imageVector = KomoIcons.KeyboardArrowRight,
                         contentDescription = "Next Month",
                         tint = colors.rightIconTint
                     )

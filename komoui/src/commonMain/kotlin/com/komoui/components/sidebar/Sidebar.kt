@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +53,7 @@ import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.radius
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 
 // ---------------------------------------------------------------------------
 // Sidebar root + SidebarInset — slot-registering composables.
@@ -338,7 +337,7 @@ fun SidebarTrigger(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {
         Icon(
-            Icons.Default.Menu,
+            KomoIcons.Menu,
             contentDescription = MaterialTheme.komoStrings.toggleSidebar,
             tint = MaterialTheme.styles.sidebarForeground,
         )

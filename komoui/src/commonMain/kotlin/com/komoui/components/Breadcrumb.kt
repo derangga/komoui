@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -34,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoClickable
 
 /**
@@ -100,7 +98,7 @@ fun Breadcrumb(
     maxVisibleItems: Int = Int.MAX_VALUE,
     separator: @Composable () -> Unit = {
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = KomoIcons.KeyboardArrowRight,
             contentDescription = null,
             modifier = Modifier.size(16.dp)
         )
@@ -179,7 +177,7 @@ private fun BreadcrumbEllipsis(hidden: List<BreadcrumbItem>) {
         onDismissRequest = { expanded = false },
         trigger = {
             Icon(
-                imageVector = Icons.Default.MoreHoriz,
+                imageVector = KomoIcons.MoreHoriz,
                 contentDescription = MaterialTheme.komoStrings.more,
                 tint = MaterialTheme.styles.mutedForeground,
                 modifier = Modifier

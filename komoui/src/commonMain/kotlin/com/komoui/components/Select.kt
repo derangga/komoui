@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +52,7 @@ import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.styles
 import com.komoui.themes.komoTypography
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
@@ -151,7 +149,7 @@ fun <T> Select(
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = KomoIcons.KeyboardArrowDown,
                     contentDescription = null,
                     tint = styles.mutedForeground,
                     modifier = Modifier
@@ -222,7 +220,7 @@ fun <T> Select(
                                         )
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = KomoIcons.Check,
                                                 contentDescription = "Selected",
                                                 tint = styles.accentForeground,
                                                 modifier = Modifier.size(16.dp)

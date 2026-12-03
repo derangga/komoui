@@ -22,6 +22,12 @@ SOFTWARE.
 
 ---
 
+Icon path data in `komoui/src/commonMain/kotlin/com/komoui/utils/KomoIcons.kt` is copied from
+Compose Material Icons, Copyright 2020, 2024 The Android Open Source Project, used under the
+Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+---
+
 Portions of this project are adapted from shadcn/ui, used under the MIT License:
 
 MIT License

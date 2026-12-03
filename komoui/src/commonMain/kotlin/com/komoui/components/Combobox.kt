@@ -20,10 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +51,7 @@ import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
@@ -173,7 +170,7 @@ fun ComboBox(
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = KomoIcons.KeyboardArrowDown,
                     contentDescription = "Dropdown arrow",
                     tint = iconTint,
                     modifier = Modifier.size(20.dp)
@@ -216,7 +213,7 @@ fun ComboBox(
                             onValueChange = { searchText = it },
                             variant = InputVariant.Underlined,
                             placeholder = MaterialTheme.komoStrings.searchPlaceholder,
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "search") },
+                            leadingIcon = { Icon(KomoIcons.Search, contentDescription = "search") },
                             singleLine = true,
                             focusRequester = searchFocusRequester,
                         )
@@ -265,7 +262,7 @@ fun ComboBox(
                                         )
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = KomoIcons.Check,
                                                 contentDescription = "Selected",
                                                 tint = styles.accentForeground,
                                                 modifier = Modifier.size(16.dp)

@@ -9,8 +9,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -26,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.komoui.themes.KomoStyles
 import com.komoui.themes.radius
 import com.komoui.themes.styles
+import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoToggleable
 
 /**
@@ -108,7 +107,7 @@ fun Checkbox(
     ) {
         if (checked) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = KomoIcons.Check,
                 // Null: the toggleable(role = Role.Checkbox) box already announces checked state.
                 contentDescription = null,
                 tint = checkmarkColor,
