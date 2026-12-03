@@ -20,6 +20,7 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.themes.KomoStyles
@@ -177,7 +180,8 @@ internal fun getButtonColors(
  * @param loading When true, the button becomes non-interactive and shows a loading spinner
  *      before the content.
  * @param fullWidth When true, the button fills the maximum available width.
- * @param shape The shape of the button's container.
+ * @param shape The shape of the button's container. Inside a [ButtonGroup] it defaults to the
+ *      item's joined shape.
  * @param contentPadding Custom content padding. When non-null, overrides the size-derived padding.
  * @param color Custom button colors. If not provided, colors are derived from the variant.
  * @param content The content to be displayed inside the button.
@@ -191,7 +195,7 @@ fun Button(
     enabled: Boolean = true,
     loading: Boolean = false,
     fullWidth: Boolean = false,
-    shape: Shape = RoundedCornerShape(MaterialTheme.radius.md),
+    shape: Shape = LocalButtonGroupShape.current ?: RoundedCornerShape(MaterialTheme.radius.md),
     contentPadding: PaddingValues? = null,
     color: ButtonColors? = null,
     content: @Composable RowScope.() -> Unit
@@ -249,45 +253,62 @@ fun Button(
     val loadingModifier = if (loading) {
         Modifier.semantics { stateDescription = "Loading" }
     } else Modifier
+    // Inside a ButtonGroup items must touch, so the 48.dp target is skipped (also inside the M3 Surface,
+    // via the local); nested content gets the outer target size and no group shape back.
+    val inGroup = LocalButtonGroupShape.current != null
+    val outerMinTarget = LocalMinimumInteractiveComponentSize.current
+    val touchTargetModifier = if (inGroup) Modifier else Modifier.minimumInteractiveComponentSize()
+    val groupSafeContent: @Composable RowScope.() -> Unit = if (inGroup) {
+        {
+            CompositionLocalProvider(
+                LocalButtonGroupShape provides null,
+                LocalMinimumInteractiveComponentSize provides outerMinTarget
+            ) { content() }
+        }
+    } else content
     val baseModifier = if (fullWidth) {
-        modifier.then(loadingModifier).minimumInteractiveComponentSize().then(minHeightModifier).fillMaxWidth()
+        modifier.then(loadingModifier).then(touchTargetModifier).then(minHeightModifier).fillMaxWidth()
     } else {
-        modifier.then(loadingModifier).minimumInteractiveComponentSize().then(minHeightModifier)
+        modifier.then(loadingModifier).then(touchTargetModifier).then(minHeightModifier)
     }
 
-    // Use TextButton for Ghost and Link variants to match behavior and remove default elevation
-    if (variant == ButtonVariant.Ghost || variant == ButtonVariant.Link) {
-        TextButton(
-            onClick = onClick,
-            modifier = baseModifier,
-            enabled = isEnabled,
-            shape = shape,
-            colors = color ?: buttonColors,
-            contentPadding = resolvedContentPadding,
-            interactionSource = interactionSource
-        ) {
-            ButtonContent(
-                textStyle = linkTextStyle,
-                loading = loading,
-                content = content
-            )
-        }
-    } else {
-        Button(
-            onClick = onClick,
-            modifier = baseModifier,
-            enabled = isEnabled,
-            shape = shape,
-            colors = color ?: buttonColors,
-            border = borderStroke,
-            contentPadding = resolvedContentPadding,
-            interactionSource = interactionSource
-        ) {
-            ButtonContent(
-                textStyle = linkTextStyle,
-                loading = loading,
-                content = content
-            )
+    CompositionLocalProvider(
+        LocalMinimumInteractiveComponentSize provides if (inGroup) Dp.Unspecified else outerMinTarget
+    ) {
+        // Use TextButton for Ghost and Link variants to match behavior and remove default elevation
+        if (variant == ButtonVariant.Ghost || variant == ButtonVariant.Link) {
+            TextButton(
+                onClick = onClick,
+                modifier = baseModifier,
+                enabled = isEnabled,
+                shape = shape,
+                colors = color ?: buttonColors,
+                contentPadding = resolvedContentPadding,
+                interactionSource = interactionSource
+            ) {
+                ButtonContent(
+                    textStyle = linkTextStyle,
+                    loading = loading,
+                    content = groupSafeContent
+                )
+            }
+        } else {
+            Button(
+                onClick = onClick,
+                modifier = baseModifier,
+                enabled = isEnabled,
+                shape = shape,
+                colors = color ?: buttonColors,
+                border = borderStroke,
+                contentPadding = resolvedContentPadding,
+                interactionSource = interactionSource
+            ) {
+                ButtonContent(
+                    textStyle = linkTextStyle,
+                    loading = loading,
+                    content = groupSafeContent
+                )
+            }
         }
     }
 }
@@ -325,7 +346,8 @@ private fun ButtonContent(
  * @param variant The visual style of the button. Defaults to [ButtonVariant.Ghost].
  * @param size The size of the button. Defaults to [ButtonSize.Icon].
  * @param enabled Controls the enabled state of the button.
- * @param shape The shape of the button's container.
+ * @param shape The shape of the button's container. Inside a [ButtonGroup] it defaults to the
+ *      item's joined shape.
  * @param color Custom button colors.
  * @param content The icon content to be displayed inside the button.
  */
@@ -336,7 +358,7 @@ fun IconButton(
     variant: ButtonVariant = ButtonVariant.Ghost,
     size: ButtonSize = ButtonSize.Icon,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(MaterialTheme.radius.md),
+    shape: Shape = LocalButtonGroupShape.current ?: RoundedCornerShape(MaterialTheme.radius.md),
     color: ButtonColors? = null,
     content: @Composable RowScope.() -> Unit
 ) {
