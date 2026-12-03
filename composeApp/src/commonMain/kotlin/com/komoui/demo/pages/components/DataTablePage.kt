@@ -1,14 +1,20 @@
 package com.komoui.demo.pages.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +74,11 @@ fun DataTablePage() {
             style = MaterialTheme.typography.titleMedium
         )
 
-        ContentPageWithTitle {
+        ContentPageWithTitle("1. Rows per page") {
             PaymentDataTableDemo()
+        }
+        ContentPageWithTitle("2. Controlled page index") {
+            ControlledPageDemo()
         }
     }
 }
@@ -77,10 +86,54 @@ fun DataTablePage() {
 @Composable
 private fun PaymentDataTableDemo() {
     val scope = rememberCoroutineScope()
+
+    DataTable(
+        items = samplePayments,
+        columns = paymentColumns(),
+        rowKey = { it.id },
+        modifier = Modifier.fillMaxWidth(),
+        enableSelection = true,
+        initialPageSize = 5,
+        pageSizeOptions = listOf(5, 10, 15),
+        onSelectionChange = { picked ->
+            val subText = if (picked.size > 1) "items" else "item"
+            scope.launch {
+                SonnerProvider.showMessage(
+                    "Picking ${picked.size} $subText",
+                    withDismissAction = true
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun ControlledPageDemo() {
+    var pageIndex by remember { mutableStateOf(1) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "Current page index: $pageIndex",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        DataTable(
+            items = samplePayments,
+            columns = paymentColumns(),
+            rowKey = { it.id },
+            modifier = Modifier.fillMaxWidth(),
+            pageSize = 5,
+            pageIndex = pageIndex,
+            onPageIndexChange = { pageIndex = it }
+        )
+    }
+}
+
+@Composable
+private fun paymentColumns(): List<DataTableColumn<Payment>> {
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
 
-    val columns = listOf(
+    return listOf(
         DataTableColumn<Payment>(
             id = "status",
             header = "Status",
@@ -139,23 +192,5 @@ private fun PaymentDataTableDemo() {
                 )
             }
         )
-    )
-
-    DataTable(
-        items = samplePayments,
-        columns = columns,
-        rowKey = { it.id },
-        modifier = Modifier.fillMaxWidth(),
-        enableSelection = true,
-        pageSize = 5,
-        onSelectionChange = { picked ->
-            val subText = if (picked.size > 1) "items" else "item"
-            scope.launch {
-                SonnerProvider.showMessage(
-                    "Picking ${picked.size} $subText",
-                    withDismissAction = true
-                )
-            }
-        }
     )
 }

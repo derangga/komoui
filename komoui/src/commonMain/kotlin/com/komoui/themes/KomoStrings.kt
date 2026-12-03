@@ -43,6 +43,7 @@ data class KomoStrings(
     val weekdayNamesShort: List<String> = listOf(
         "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
     ),
+    val rowsPerPage: String = "Rows per page",
 )
 
 internal val LocalKomoStrings = staticCompositionLocalOf { KomoStrings() }

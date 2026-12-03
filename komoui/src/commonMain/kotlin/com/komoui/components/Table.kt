@@ -8,9 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -259,14 +260,21 @@ data class DataTableColumn<T>(
 
 /**
  * Scope receiver for the [DataTable] `pagination` slot. Exposes the current pagination
- * state and navigation actions so callers can render a custom pagination UI.
+ * state and navigation actions so callers can render a custom pagination UI. Values always
+ * reflect the latest [DataTable] parameters, including controlled ones.
  */
 interface PaginationScope {
-    /** Current page index (0-based). */
+    /** Current page index (0-based). Always within `0 until pageCount`. */
     val page: Int
 
     /** Total number of pages. Always at least 1. */
     val pageCount: Int
+
+    /** Rows per page currently in effect (at least 1). */
+    val pageSize: Int
+
+    /** Page sizes offered to the user. Empty when the caller did not supply any. */
+    val pageSizeOptions: List<Int>
 
     /** True when [prev] will advance the page backward. */
     val canPrev: Boolean
@@ -282,40 +290,103 @@ interface PaginationScope {
 
     /** Jump to an absolute 0-based page index (coerced into range). */
     fun goTo(page: Int)
+
+    /**
+     * Change the rows per page (coerced to at least 1). The page index moves so the first row of
+     * the current page stays visible.
+     */
+    fun setPageSize(size: Int)
 }
 
 /**
- * Default pagination control rendered when no `pagination` slot is supplied. Renders a
- * full-width row containing Previous/Next outline buttons aligned to the end. The "Page X of Y"
- * indicator is rendered separately by [DataTable] in the summary row above.
+ * Default pagination control rendered when no `pagination` slot is supplied. Renders the numbered
+ * [Pagination] aligned to the end. When [PaginationScope.pageSizeOptions] is non-empty, a
+ * "Rows per page" [Select] is shown on the start side. The "Page X of Y" indicator is rendered
+ * separately by [DataTable] in the summary row above.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PaginationScope.DefaultPagination() {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Button(
-            onClick = ::prev,
-            variant = ButtonVariant.Outline,
-            size = ButtonSize.Sm,
-            enabled = canPrev
-        ) {
-            Text(MaterialTheme.komoStrings.previous)
+    val hasSizeOptions = pageSizeOptions.isNotEmpty()
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (hasSizeOptions) Arrangement.SpaceBetween else Arrangement.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        if (hasSizeOptions) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = MaterialTheme.komoStrings.rowsPerPage,
+                    color = MaterialTheme.styles.mutedForeground,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Select(
+                    options = pageSizeOptions,
+                    selectedOption = pageSize,
+                    onOptionSelected = ::setPageSize,
+                    label = { it.toString() },
+                    modifier = Modifier.width(88.dp)
+                )
+            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Button(
-            onClick = ::next,
-            variant = ButtonVariant.Outline,
-            size = ButtonSize.Sm,
-            enabled = canNext
-        ) {
-            Text(MaterialTheme.komoStrings.next)
-        }
+        Pagination(
+            pageCount = pageCount,
+            page = page + 1,
+            onPageChange = { goTo(it - 1) }
+        )
+    }
+}
+
+/** Number of pages for [itemCount] rows at [pageSize] rows per page. Always at least 1. */
+internal fun dataTablePageCount(itemCount: Int, pageSize: Int): Int =
+    if (itemCount <= 0) 1 else (itemCount - 1) / pageSize.coerceAtLeast(1) + 1
+
+/** Coerces [pageIndex] into `0 until pageCount` (pageCount of 0 or less is treated as 1). */
+internal fun clampPageIndex(pageIndex: Int, pageCount: Int): Int =
+    pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+
+/** The rows shown on the 0-based [pageIndex]. [pageIndex] is expected to be already clamped. */
+internal fun <T> dataTablePageItems(items: List<T>, pageIndex: Int, pageSize: Int): List<T> =
+    items.drop(pageIndex * pageSize).take(pageSize)
+
+/**
+ * The page index to show after the page size changes from [oldSize] to [newSize], so the first row
+ * of the current page stays visible, clamped to the new page count for [itemCount] rows.
+ */
+internal fun pageIndexAfterPageSizeChange(
+    pageIndex: Int,
+    oldSize: Int,
+    newSize: Int,
+    itemCount: Int
+): Int {
+    val size = newSize.coerceAtLeast(1)
+    val moved = (pageIndex.toLong() * oldSize / size).toInt()
+    return clampPageIndex(moved, dataTablePageCount(itemCount, size))
+}
+
+/** [items] ordered by the [sort] column's comparator; unchanged when there is none or NONE. */
+internal fun <T> sortedItems(
+    items: List<T>,
+    columns: List<DataTableColumn<T>>,
+    sort: SortState
+): List<T> {
+    val cmp = columns.firstOrNull { it.id == sort.columnId }?.comparator
+    return when {
+        cmp == null || sort.direction == SortDirection.NONE -> items
+        sort.direction == SortDirection.ASC -> items.sortedWith(cmp)
+        else -> items.sortedWith(cmp.reversed())
     }
 }
 
 /**
  * A typed Data Table. Provides sorting, optional row
- * selection, and Previous/Next pagination. State is owned by the component; pass [onSortChange]
- * and [onSelectionChange] to observe.
+ * selection, and numbered pagination with an optional rows-per-page selector. State is owned by
+ * the component unless a controlled value is passed; pass [onSortChange], [onSelectionChange],
+ * [onPageIndexChange] and [onPageSizeChange] to observe.
  *
  * The table scrolls horizontally — declare per-column [DataTableColumn.width] in [Dp] and the
  * row width is the sum of those plus the optional selection column.
@@ -330,7 +401,19 @@ fun PaginationScope.DefaultPagination() {
  * @param modifier Modifier applied to the outer container.
  * @param enableSelection When true a leading checkbox column is auto-prepended.
  * @param selectionColumnWidth Width of the auto-injected selection column.
- * @param pageSize Rows per page.
+ * @param pageSize Controlled rows per page (coerced to at least 1). Pass non-null (with
+ *      [onPageSizeChange]) to drive it externally, e.g. `pageSize = 5` for a fixed size.
+ * @param initialPageSize Rows per page in uncontrolled mode.
+ * @param onPageSizeChange Observer callback fired when the user picks a new page size. The page
+ *      index is adjusted so the first row of the current page stays visible
+ *      (`pageIndex * oldSize / newSize`), and [onPageIndexChange] fires if it changed.
+ * @param pageSizeOptions Page sizes offered by [DefaultPagination] in a "Rows per page" select.
+ *      Empty (the default) hides the selector.
+ * @param pageIndex Controlled current page (0-based). Pass non-null (with [onPageIndexChange]) to
+ *      drive it externally. Out-of-range values are displayed coerced into `0 until pageCount`;
+ *      the coerced value is never reported through [onPageIndexChange].
+ * @param initialPageIndex Page shown initially in uncontrolled mode (0-based).
+ * @param onPageIndexChange Observer callback fired when the user changes page.
  * @param initialSort Initial sort state in uncontrolled mode.
  * @param sort Controlled sort state. Pass non-null (with [onSortChange]) to drive sorting externally.
  * @param selectedKeys Controlled selection as a set of [rowKey] values. Pass non-null (with
@@ -346,7 +429,7 @@ fun PaginationScope.DefaultPagination() {
  * [pagination] slot which spans the full width below.
  *
  * @param pagination Slot rendered as a full-width row below the summary line. Defaults to
- *      [DefaultPagination] (end-aligned Previous/Next buttons). The slot receives a
+ *      [DefaultPagination] (numbered pages, plus rows-per-page when [pageSizeOptions] is set). The slot receives a
  *      [PaginationScope] exposing page state and navigation actions, so callers can fully
  *      replace the pagination UI (e.g. numbered pages, jump-to controls).
  */
@@ -358,12 +441,18 @@ fun <T> DataTable(
     modifier: Modifier = Modifier,
     enableSelection: Boolean = false,
     selectionColumnWidth: Dp = 48.dp,
-    pageSize: Int = 10,
+    pageSize: Int? = null,
+    initialPageSize: Int = 10,
+    pageSizeOptions: List<Int> = emptyList(),
+    pageIndex: Int? = null,
+    initialPageIndex: Int = 0,
     initialSort: SortState = SortState(),
     sort: SortState? = null,
     selectedKeys: Set<Any>? = null,
     onSortChange: ((SortState) -> Unit)? = null,
     onSelectionChange: ((Set<Any>) -> Unit)? = null,
+    onPageIndexChange: ((Int) -> Unit)? = null,
+    onPageSizeChange: ((Int) -> Unit)? = null,
     onRowClick: ((T) -> Unit)? = null,
     caption: String? = null,
     pagination: @Composable PaginationScope.() -> Unit = { DefaultPagination() }
@@ -387,44 +476,54 @@ fun <T> DataTable(
         onSelectionChange?.invoke(next)
     }
 
-    val sorted = remember(items, effectiveSort, columns) {
-        val col = columns.firstOrNull { it.id == effectiveSort.columnId }
-        val cmp = col?.comparator
-        when {
-            cmp == null || effectiveSort.direction == SortDirection.NONE -> items
-            effectiveSort.direction == SortDirection.ASC -> items.sortedWith(cmp)
-            else -> items.sortedWith(cmp.reversed())
+    val sorted = remember(items, effectiveSort, columns) { sortedItems(items, columns, effectiveSort) }
+
+    // Page size and index: controlled when non-null, else internal. The displayed index is always
+    // coerced into range, so a stale or out-of-range value never shows an invalid page.
+    var internalPageSize by remember { mutableStateOf(initialPageSize) }
+    val effectivePageSize = (pageSize ?: internalPageSize).coerceAtLeast(1)
+    var internalPageIndex by remember { mutableStateOf(initialPageIndex) }
+    val totalPages = dataTablePageCount(sorted.size, effectivePageSize)
+    val currentPage = clampPageIndex(pageIndex ?: internalPageIndex, totalPages)
+    // Only internal state is written here; controlled values belong to the caller.
+    LaunchedEffect(totalPages) {
+        internalPageIndex = clampPageIndex(internalPageIndex, totalPages)
+    }
+    val updatePageIndex: (Int) -> Unit = { next ->
+        val target = clampPageIndex(next, totalPages)
+        if (target != currentPage) {
+            if (pageIndex == null) internalPageIndex = target
+            onPageIndexChange?.invoke(target)
+        }
+    }
+    val updatePageSize: (Int) -> Unit = { size ->
+        val newSize = size.coerceAtLeast(1)
+        if (newSize != effectivePageSize) {
+            val newIndex = pageIndexAfterPageSizeChange(currentPage, effectivePageSize, newSize, sorted.size)
+            if (pageSize == null) internalPageSize = newSize
+            onPageSizeChange?.invoke(newSize)
+            if (pageIndex == null) internalPageIndex = newIndex
+            if (newIndex != currentPage) onPageIndexChange?.invoke(newIndex)
         }
     }
 
-    val totalPages = if (sorted.isEmpty()) 1 else (sorted.size + pageSize - 1) / pageSize
-    val pageState = remember { mutableStateOf(0) }
-    val currentPage = pageState.value.coerceIn(0, totalPages - 1)
-    LaunchedEffect(totalPages) {
-        pageState.value = pageState.value.coerceIn(0, totalPages - 1)
-    }
-    val pageItems = sorted.drop(currentPage * pageSize).take(pageSize)
+    val pageItems = dataTablePageItems(sorted, currentPage, effectivePageSize)
     val pageKeys = pageItems.map(rowKey).toSet()
     val allOnPageSelected = pageKeys.isNotEmpty() && selectedKeySet.containsAll(pageKeys)
 
-    val paginationScope = remember(totalPages) {
-        object : PaginationScope {
-            override val page: Int get() = pageState.value
-            override val pageCount: Int get() = totalPages
-            override val canPrev: Boolean get() = pageState.value > 0
-            override val canNext: Boolean get() = pageState.value < totalPages - 1
-            override fun prev() {
-                if (canPrev) pageState.value--
-            }
-
-            override fun next() {
-                if (canNext) pageState.value++
-            }
-
-            override fun goTo(page: Int) {
-                pageState.value = page.coerceIn(0, totalPages - 1)
-            }
-        }
+    // Rebuilt every composition so it never exposes stale controlled values.
+    val sizeOptions = pageSizeOptions // the object's own property would shadow the parameter
+    val paginationScope = object : PaginationScope {
+        override val page: Int = currentPage
+        override val pageCount: Int = totalPages
+        override val pageSize: Int = effectivePageSize
+        override val pageSizeOptions: List<Int> = sizeOptions
+        override val canPrev: Boolean get() = currentPage > 0
+        override val canNext: Boolean get() = currentPage < totalPages - 1
+        override fun prev() = updatePageIndex(currentPage - 1)
+        override fun next() = updatePageIndex(currentPage + 1)
+        override fun goTo(page: Int) = updatePageIndex(page)
+        override fun setPageSize(size: Int) = updatePageSize(size)
     }
 
     val totalWidth = columns.fold(0.dp) { acc, c -> acc + c.width } +
@@ -619,7 +718,7 @@ private fun SortableHeader(
     }
 }
 
-private fun nextSort(current: SortState, columnId: String): SortState {
+internal fun nextSort(current: SortState, columnId: String): SortState {
     return if (current.columnId != columnId) {
         SortState(columnId, SortDirection.ASC)
     } else when (current.direction) {
