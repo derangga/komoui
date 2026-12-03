@@ -32,6 +32,7 @@ object HomeContent {
         Content("Popover", MainRoute.Popover.path),
         Content("Progress", MainRoute.Progress.path),
         Content("Radio Button", MainRoute.RadioButton.path),
+        Content("Scroll Area", MainRoute.ScrollArea.path),
         Content("Select", MainRoute.Select.path),
         Content("Separator", MainRoute.Separator.path),
         Content("Sheet", MainRoute.Sheet.path),

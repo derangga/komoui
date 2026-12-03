@@ -38,6 +38,7 @@ import com.komoui.demo.pages.components.PaginationPage
 import com.komoui.demo.pages.components.PopoverPage
 import com.komoui.demo.pages.components.ProgressPage
 import com.komoui.demo.pages.components.RadioButtonPage
+import com.komoui.demo.pages.components.ScrollAreaPage
 import com.komoui.demo.pages.components.SelectPage
 import com.komoui.demo.pages.components.SeparatorPage
 import com.komoui.demo.pages.components.SheetPage
@@ -151,6 +152,9 @@ fun ComponentNavigation(
         }
         composable(MainRoute.RadioButton.path) {
             RadioButtonPage()
+        }
+        composable(MainRoute.ScrollArea.path) {
+            ScrollAreaPage()
         }
         composable(MainRoute.Select.path) {
             SelectPage()
