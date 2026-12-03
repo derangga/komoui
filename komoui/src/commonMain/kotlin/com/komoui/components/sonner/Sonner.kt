@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.komoui.components.Button
 import com.komoui.components.ButtonSize
 import com.komoui.components.ButtonVariant
+import com.komoui.components.Spinner
 import com.komoui.themes.radius
 import com.komoui.themes.KomoStyles
 import com.komoui.themes.komoStrings
@@ -132,10 +135,18 @@ fun Sonner(
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.komoTypography.titleEmphasis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (variant == SonnerVariant.Loading) {
+                    Spinner(size = 16.dp, color = contentColor, strokeWidth = 2.dp)
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.komoTypography.titleEmphasis
+                )
+            }
             if (subtitle != null) {
                 Text(
                     text = subtitle,

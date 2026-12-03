@@ -1,6 +1,8 @@
 package com.komoui.components.sonner
 
 import androidx.compose.material3.SnackbarDuration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -13,6 +15,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * @property withDismissAction Whether to show a dismiss button.
  * @property variant The visual variant of the snackbar.
  * @property duration The display duration of the snackbar.
+ * @property dismissOn When non-null, the snackbar is dismissed as soon as this job completes. If the
+ * job completes while the snackbar is still queued behind another one, the snackbar is skipped and
+ * never shown.
  */
 data class SonnerEvent(
     val message: String,
@@ -20,7 +25,8 @@ data class SonnerEvent(
     val action: SonnerAction? = null,
     val withDismissAction: Boolean = false,
     val variant: SonnerVariant = SonnerVariant.Default,
-    val duration: SnackbarDuration = SnackbarDuration.Short
+    val duration: SnackbarDuration = SnackbarDuration.Short,
+    val dismissOn: Job? = null
 )
 
 /**
@@ -84,5 +90,52 @@ object SonnerProvider {
         duration: SnackbarDuration = SnackbarDuration.Short
     ) {
         show(SonnerVariant.Destructive, message, subMessage, action, withDismissAction, duration)
+    }
+
+    /**
+     * Shows a loading toast while [block] runs, then replaces it with a success or error toast.
+     *
+     * The loading toast is dismissed (or skipped, if it is still queued) exactly when [block] ends,
+     * whether it succeeds, throws or is cancelled, and before the result toast is sent.
+     *
+     * A failure of [block] is shown as an error toast and returned as [Result.failure], so callers
+     * in `scope.launch` do not crash. A [CancellationException] is never turned into a toast: it is
+     * rethrown.
+     *
+     * @param loading The message of the loading toast.
+     * @param success Builds the message of the success toast from the value returned by [block].
+     * @param error Builds the message of the error toast from the exception thrown by [block].
+     * @param block The work to run.
+     * @return [Result.success] with the value of [block], or [Result.failure] with its exception.
+     */
+    suspend fun <T> promise(
+        loading: String,
+        success: (T) -> String,
+        error: (Throwable) -> String,
+        block: suspend () -> T
+    ): Result<T> {
+        val job = Job()
+        val outcome = try {
+            _events.send(
+                SonnerEvent(
+                    message = loading,
+                    variant = SonnerVariant.Loading,
+                    duration = SnackbarDuration.Indefinite,
+                    dismissOn = job
+                )
+            )
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        } finally {
+            job.complete()
+        }
+        outcome.fold(
+            onSuccess = { show(SonnerVariant.Success, success(it)) },
+            onFailure = { show(SonnerVariant.Destructive, error(it)) }
+        )
+        return outcome
     }
 }

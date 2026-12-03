@@ -15,6 +15,7 @@ import com.komoui.components.sonner.SonnerAction
 import com.komoui.components.sonner.SonnerProvider
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -74,6 +75,42 @@ fun SonnerPage() {
                 }
             ) {
                 Text("Open snackbar")
+            }
+        }
+
+        ContentPageWithTitle("4. Sonner promise") {
+            Button(
+                onClick = {
+                    scope.launch {
+                        SonnerProvider.promise(
+                            loading = "Saving changes...",
+                            success = { "Changes saved" },
+                            error = { "Could not save changes" },
+                        ) {
+                            delay(2000)
+                        }
+                    }
+                }
+            ) {
+                Text("Promise success")
+            }
+
+            Button(
+                variant = ButtonVariant.Destructive,
+                onClick = {
+                    scope.launch {
+                        SonnerProvider.promise<Unit>(
+                            loading = "Saving changes...",
+                            success = { "Changes saved" },
+                            error = { "Could not save changes" },
+                        ) {
+                            delay(2000)
+                            error("Request failed")
+                        }
+                    }
+                }
+            ) {
+                Text("Promise error")
             }
         }
     }

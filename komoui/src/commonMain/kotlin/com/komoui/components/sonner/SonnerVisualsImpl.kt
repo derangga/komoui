@@ -4,6 +4,10 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 
 /**
  * Defines the visual style variants for the Sonner snackbar.
@@ -51,18 +55,40 @@ data class SonnerVisualsImpl(
  *
  * When the user taps the action button, the event's [SonnerAction.execute] callback is invoked.
  *
+ * If [SonnerEvent.dismissOn] is set, only this snackbar's `showSnackbar` call is cancelled when the
+ * job completes, so a queued snackbar is skipped and a showing one is dismissed without touching others.
+ *
  * @param event The [SonnerEvent] containing the message, variant, and action configuration.
  * @return The [SnackbarResult] indicating whether the snackbar was dismissed or the action was performed.
  */
 suspend fun SnackbarHostState.showSonner(event: SonnerEvent): SnackbarResult {
-    val result = showSnackbar(SonnerVisualsImpl(
+    val visuals = SonnerVisualsImpl(
         message = event.message,
         subMessage = event.subMessage,
         actionLabel = event.action?.actionText,
         withDismissAction = event.withDismissAction,
         duration = event.duration,
         variant = event.variant
-    ))
+    )
+    val dismissOn = event.dismissOn
+    val result = if (dismissOn == null) {
+        showSnackbar(visuals)
+    } else if (dismissOn.isCompleted) {
+        SnackbarResult.Dismissed
+    } else {
+        coroutineScope {
+            val toast = async { showSnackbar(visuals) }
+            val handle = dismissOn.invokeOnCompletion { toast.cancel() }
+            try {
+                toast.await()
+            } catch (e: CancellationException) {
+                ensureActive() // outer cancellation propagates; only our toast was cancelled otherwise
+                SnackbarResult.Dismissed
+            } finally {
+                handle.dispose()
+            }
+        }
+    }
     if (result == SnackbarResult.ActionPerformed) {
         event.action?.execute?.invoke()
     }
