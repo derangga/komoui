@@ -30,6 +30,7 @@ object HomeContent {
         Content("Field", MainRoute.Field.path),
         Content("Hover Card", MainRoute.HoverCard.path),
         Content("Input", MainRoute.Input.path),
+        Content("Input Group", MainRoute.InputGroup.path),
         Content("Input OTP", MainRoute.InputOTP.path),
         Content("Kbd", MainRoute.Kbd.path),
         Content("Pagination", MainRoute.Pagination.path),

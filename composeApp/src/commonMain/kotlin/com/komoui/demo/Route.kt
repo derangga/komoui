@@ -65,6 +65,7 @@ sealed class MainRoute(val path: String) {
 sealed class SidebarRoute(val path: String) {
     data object Dashboard : MainRoute("dashboard")
     data object HoverCard : MainRoute("hover-card")
+    data object InputGroup : MainRoute("input-group")
     data object Kbd : MainRoute("kbd")
     data object Project : MainRoute("project")
     data object ScrollArea : MainRoute("scroll-area")
