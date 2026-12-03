@@ -3,6 +3,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
 jobs:
   skill-check:
     name: Consumer skill matches the library
