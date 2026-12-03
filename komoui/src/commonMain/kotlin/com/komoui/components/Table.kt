@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -293,7 +294,8 @@ interface PaginationScope {
 
     /**
      * Change the rows per page (coerced to at least 1). The page index moves so the first row of
-     * the current page stays visible.
+     * the current page stays visible. With a controlled page size and an uncontrolled page index,
+     * it moves only once the caller applies the new size.
      */
     fun setPageSize(size: Int)
 }
@@ -388,6 +390,19 @@ internal fun pageIndexAfterPageSizeChange(
     return clampPageIndex(moved, dataTablePageCount(itemCount, size))
 }
 
+/**
+ * [pageIndex], counted in pages of [indexSize] rows, as an index into pages of [pageSize] rows. An
+ * unchanged size leaves it alone, so a requested size the caller does not apply never moves the page.
+ * On a change, an index left out of range by a shrunk [itemCount] is clamped before it is converted.
+ */
+internal fun pageIndexAtPageSize(pageIndex: Int, indexSize: Int, pageSize: Int, itemCount: Int): Int =
+    if (pageSize == indexSize) {
+        pageIndex
+    } else {
+        val inRange = clampPageIndex(pageIndex, dataTablePageCount(itemCount, indexSize))
+        pageIndexAfterPageSizeChange(inRange, indexSize, pageSize, itemCount)
+    }
+
 /** [items] ordered by the [sort] column's comparator; unchanged when there is none or NONE. */
 internal fun <T> sortedItems(
     items: List<T>,
@@ -426,14 +441,17 @@ internal fun <T> sortedItems(
  * @param initialPageSize Rows per page in uncontrolled mode.
  * @param onPageSizeChange Observer callback fired when the user picks a new page size. The page
  *      index is adjusted so the first row of the current page stays visible
- *      (`pageIndex * oldSize / newSize`), and [onPageIndexChange] fires if it changed.
+ *      (`pageIndex * oldSize / newSize`), and [onPageIndexChange] fires if it changed. With a
+ *      controlled [pageSize] and an uncontrolled [pageIndex], that adjustment waits until
+ *      [pageSize] actually changes, with or without a pick, so an ignored request moves nothing.
  * @param pageSizeOptions Page sizes offered by the "Rows per page" selector in the summary row.
  *      Empty (the default) hides the selector.
  * @param pageIndex Controlled current page (0-based). Pass non-null (with [onPageIndexChange]) to
  *      drive it externally. Out-of-range values are displayed coerced into `0 until pageCount`;
  *      the coerced value is never reported through [onPageIndexChange].
  * @param initialPageIndex Page shown initially in uncontrolled mode (0-based).
- * @param onPageIndexChange Observer callback fired when the user changes page.
+ * @param onPageIndexChange Observer callback fired when the user changes page, or when a page size
+ *      change moves it.
  * @param initialSort Initial sort state in uncontrolled mode.
  * @param sort Controlled sort state. Pass non-null (with [onSortChange]) to drive sorting externally.
  * @param selectedKeys Controlled selection as a set of [rowKey] values. Pass non-null (with
@@ -504,8 +522,25 @@ fun <T> DataTable(
     var internalPageSize by remember { mutableStateOf(initialPageSize) }
     val effectivePageSize = (pageSize ?: internalPageSize).coerceAtLeast(1)
     var internalPageIndex by remember { mutableStateOf(initialPageIndex) }
+    // A controlled size can change at any time, or never after a pick, so an internal index follows
+    // the size itself: derived here so this frame is already right, stored once composition applies.
+    val indexFollowsSize = pageSize != null && pageIndex == null
+    var indexPageSize by remember { mutableStateOf(effectivePageSize) } // internalPageIndex counts in it
+    val resizedPageIndex = if (indexFollowsSize) {
+        pageIndexAtPageSize(internalPageIndex, indexPageSize, effectivePageSize, sorted.size)
+    } else {
+        internalPageIndex
+    }
+    val sizeMovedPage = resizedPageIndex != internalPageIndex
+    SideEffect {
+        indexPageSize = effectivePageSize
+        if (sizeMovedPage) {
+            internalPageIndex = resizedPageIndex
+            onPageIndexChange?.invoke(resizedPageIndex)
+        }
+    }
     val totalPages = dataTablePageCount(sorted.size, effectivePageSize)
-    val currentPage = clampPageIndex(pageIndex ?: internalPageIndex, totalPages)
+    val currentPage = clampPageIndex(pageIndex ?: resizedPageIndex, totalPages)
     // Only internal state is written here; controlled values belong to the caller.
     LaunchedEffect(totalPages) {
         internalPageIndex = clampPageIndex(internalPageIndex, totalPages)
@@ -523,8 +558,15 @@ fun <T> DataTable(
             val newIndex = pageIndexAfterPageSizeChange(currentPage, effectivePageSize, newSize, sorted.size)
             if (pageSize == null) internalPageSize = newSize
             onPageSizeChange?.invoke(newSize)
-            if (pageIndex == null) internalPageIndex = newIndex
-            if (newIndex != currentPage) onPageIndexChange?.invoke(newIndex)
+            // When the index follows the size, the page moves only if the caller applies it (above).
+            if (!indexFollowsSize) {
+                if (pageIndex == null) {
+                    internalPageIndex = newIndex
+                    // Already counted in newSize, even if the caller takes control of the size now.
+                    indexPageSize = newSize
+                }
+                if (newIndex != currentPage) onPageIndexChange?.invoke(newIndex)
+            }
         }
     }
 

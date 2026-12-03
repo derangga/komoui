@@ -58,6 +58,22 @@ class DataTableTest {
     }
 
     @Test
+    fun ignoredPageSizeChangeKeepsThePage() {
+        // The user picked 20 on page 4, but the controlled size is still 10.
+        assertEquals(4, pageIndexAtPageSize(4, 10, 10, 100))
+    }
+
+    @Test
+    fun appliedPageSizeChangeKeepsFirstRowVisible() {
+        // Row 40, first on page 4 of size 10, is on page 2 of size 20.
+        assertEquals(2, pageIndexAtPageSize(4, 10, 20, 100))
+        // Applied later, after moving on to row 60: page 3 of size 20.
+        assertEquals(3, pageIndexAtPageSize(6, 10, 20, 100))
+        // Applied together with a shrink to 25 rows: page 9 clamps to row 20, on page 5 of size 4.
+        assertEquals(5, pageIndexAtPageSize(9, 10, 4, 25))
+    }
+
+    @Test
     fun sortCyclesNoneAscDescNone() {
         val none = SortState()
         val asc = nextSort(none, "a")
