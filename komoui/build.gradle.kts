@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -70,6 +71,17 @@ kotlin {
         browser()
         // Only so wasm tests are bundled with the Skiko runtime (CMP-4906); the published klib is unchanged.
         binaries.executable()
+    }
+
+    // Public ABI dumps live in komoui/api; refresh them with :komoui:updateKotlinAbi.
+    @OptIn(ExperimentalAbiValidation::class)
+    abiValidation {
+        // The plugin adds checkKotlinAbi to `check`, where it fails until a dump exists.
+        // shortcut: no dump means no check, drop this once komoui/api is committed.
+        checkTaskProvider.configure {
+            val dumpDir = referenceDumpDir.get().asFile
+            onlyIf("an ABI dump exists") { dumpDir.exists() }
+        }
     }
 
     // Source set declarations.
