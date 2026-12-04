@@ -1,6 +1,7 @@
 package com.komoui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,10 @@ fun TimePicker(
         val hours = if (is24Hour) (0..23).toList() else listOf(12) + (1..11)
         val minutes = (0 until 60 step minuteStep).toList()
         Row(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier
+                // The popup is the page's color, so the edge has to be drawn. Calendar draws its own.
+                .border(1.dp, MaterialTheme.styles.border, RoundedCornerShape(MaterialTheme.radius.md))
+                .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             TimeColumn(
