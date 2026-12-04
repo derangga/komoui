@@ -73,6 +73,52 @@ class DataTableTest {
         assertEquals(5, pageIndexAtPageSize(9, 10, 4, 25))
     }
 
+    /** The pages shown as the row count goes through [itemCounts] at 10 rows per page. */
+    private fun shownPages(initialPageIndex: Int, vararg itemCounts: Int): List<Int> {
+        var kept = initialPageIndex
+        var reached = false
+        return itemCounts.map { count ->
+            kept = pageIndexAfterRowsChange(kept, reached, count, 10)
+            reached = reached || pageReachable(kept, count, 10)
+            dataTableShownPage(kept, count, 10)
+        }
+    }
+
+    @Test
+    fun unreachedPageShowsOnceItemsArrive() {
+        assertEquals(listOf(0, 4), shownPages(4, 0, 100))
+        assertEquals(listOf(0, 1, 4), shownPages(4, 0, 20, 100))
+    }
+
+    @Test
+    fun shrinkPastAReachedPageStaysClamped() {
+        assertEquals(listOf(4, 1, 1), shownPages(4, 100, 15, 100))
+        assertEquals(listOf(0, 1, 4, 1, 1), shownPages(4, 0, 20, 100, 15, 100))
+    }
+
+    @Test
+    fun emptyListKeepsTheReachedPage() {
+        assertEquals(listOf(4, 0, 4), shownPages(4, 100, 0, 100))
+        // Refilled with fewer rows, it is an ordinary shrink.
+        assertEquals(listOf(4, 0, 1, 1), shownPages(4, 100, 0, 20, 100))
+    }
+
+    @Test
+    fun pageSizeChangeWhileEmptyKeepsFirstRow() {
+        // Row 40 is on page 8 of size 5; row 50 is on page 2 of size 20.
+        assertEquals(8, pageIndexAtPageSize(4, 10, 5, 0))
+        assertEquals(2, pageIndexAtPageSize(5, 10, 20, 0))
+        assertEquals(Int.MAX_VALUE, pageIndexAtPageSize(Int.MAX_VALUE, 10, 5, 0))
+        // The converted page is held while the list stays empty, even once reached.
+        assertEquals(8, pageIndexAfterRowsChange(8, true, 0, 5))
+    }
+
+    @Test
+    fun pageSizeChangeOnAShortListKeepsTheShownRow() {
+        // Page 4 was requested but 20 rows show page 1, whose first row (10) is on page 0 of size 20.
+        assertEquals(0, pageIndexAtPageSize(4, 10, 20, 20))
+    }
+
     @Test
     fun sortCyclesNoneAscDescNone() {
         val none = SortState()

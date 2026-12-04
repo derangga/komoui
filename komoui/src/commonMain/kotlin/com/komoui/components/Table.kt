@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -367,13 +366,30 @@ internal fun dataTablePageCount(itemCount: Int, pageSize: Int): Int =
 internal fun clampPageIndex(pageIndex: Int, pageCount: Int): Int =
     pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
 
+/** The page on screen for [pageIndex]: itself, or the nearest page that [itemCount] rows have. */
+internal fun dataTableShownPage(pageIndex: Int, itemCount: Int, pageSize: Int): Int =
+    clampPageIndex(pageIndex, dataTablePageCount(itemCount, pageSize))
+
+/** True when there are rows enough for the page [pageIndex] to exist. */
+internal fun pageReachable(pageIndex: Int, itemCount: Int, pageSize: Int): Boolean =
+    itemCount > 0 && pageIndex < dataTablePageCount(itemCount, pageSize)
+
+/**
+ * The uncontrolled page index to keep now that there are [itemCount] rows. A page that was [reached]
+ * and no longer exists becomes the last page, for good. One not reached yet, such as an initial page
+ * while rows are loading, is held, and so is any page while there are no rows.
+ */
+internal fun pageIndexAfterRowsChange(pageIndex: Int, reached: Boolean, itemCount: Int, pageSize: Int): Int =
+    if (reached && itemCount > 0) dataTableShownPage(pageIndex, itemCount, pageSize) else pageIndex
+
 /** The rows shown on the 0-based [pageIndex]. [pageIndex] is expected to be already clamped. */
 internal fun <T> dataTablePageItems(items: List<T>, pageIndex: Int, pageSize: Int): List<T> =
     items.drop(pageIndex * pageSize).take(pageSize)
 
 /**
  * The page index to show after the page size changes from [oldSize] to [newSize], so the first row
- * of the current page stays visible, clamped to the new page count for [itemCount] rows.
+ * of the current page stays visible, clamped to the new page count for [itemCount] rows. With no rows
+ * there is nothing to clamp to, so the position is kept for when they arrive.
  */
 internal fun pageIndexAfterPageSizeChange(
     pageIndex: Int,
@@ -382,21 +398,22 @@ internal fun pageIndexAfterPageSizeChange(
     itemCount: Int
 ): Int {
     val size = newSize.coerceAtLeast(1)
-    val moved = (pageIndex.toLong() * oldSize / size).toInt()
-    return clampPageIndex(moved, dataTablePageCount(itemCount, size))
+    val moved = (pageIndex.toLong() * oldSize / size).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    return if (itemCount <= 0) moved else dataTableShownPage(moved, itemCount, size)
 }
 
 /**
  * [pageIndex], counted in pages of [indexSize] rows, as an index into pages of [pageSize] rows. An
  * unchanged size leaves it alone, so a requested size the caller does not apply never moves the page.
- * On a change, an index left out of range by a shrunk [itemCount] is clamped before it is converted.
+ * On a change, an index out of range for [itemCount] rows is converted from the page on screen; with
+ * no rows on screen it is converted as it is.
  */
 internal fun pageIndexAtPageSize(pageIndex: Int, indexSize: Int, pageSize: Int, itemCount: Int): Int =
     if (pageSize == indexSize) {
         pageIndex
     } else {
-        val inRange = clampPageIndex(pageIndex, dataTablePageCount(itemCount, indexSize))
-        pageIndexAfterPageSizeChange(inRange, indexSize, pageSize, itemCount)
+        val anchor = if (itemCount <= 0) pageIndex else dataTableShownPage(pageIndex, itemCount, indexSize)
+        pageIndexAfterPageSizeChange(anchor, indexSize, pageSize, itemCount)
     }
 
 /** [items] ordered by the [sort] column's comparator; unchanged when there is none or NONE. */
@@ -445,7 +462,11 @@ internal fun <T> sortedItems(
  * @param pageIndex Controlled current page (0-based). Pass non-null (with [onPageIndexChange]) to
  *      drive it externally. Out-of-range values are displayed coerced into `0 until pageCount`;
  *      the coerced value is never reported through [onPageIndexChange].
- * @param initialPageIndex Page shown initially in uncontrolled mode (0-based).
+ * @param initialPageIndex Page shown initially in uncontrolled mode (0-based). While [items] has too
+ *      few rows for it, the last available page is shown, and this one is held until enough rows
+ *      arrive, unless the user navigates or the page size changes while rows are shown. Once a page
+ *      has existed, shrinking [items] until it no longer does moves the table to the last page, where
+ *      it stays when they grow again. An empty list moves nothing.
  * @param onPageIndexChange Observer callback fired when the user changes page, or when a page size
  *      change moves it.
  * @param initialSort Initial sort state in uncontrolled mode.
@@ -518,6 +539,7 @@ fun <T> DataTable(
     var internalPageSize by remember { mutableStateOf(initialPageSize) }
     val effectivePageSize = (pageSize ?: internalPageSize).coerceAtLeast(1)
     var internalPageIndex by remember { mutableStateOf(initialPageIndex) }
+    var pageReached by remember { mutableStateOf(false) } // the rows have been enough for it once
     // A controlled size can change at any time, or never after a pick, so an internal index follows
     // the size itself: derived here so this frame is already right, stored once composition applies.
     val indexFollowsSize = pageSize != null && pageIndex == null
@@ -528,22 +550,29 @@ fun <T> DataTable(
         internalPageIndex
     }
     val sizeMovedPage = resizedPageIndex != internalPageIndex
+    val keptPageIndex = if (pageIndex == null) {
+        pageIndexAfterRowsChange(resizedPageIndex, pageReached, sorted.size, effectivePageSize)
+    } else {
+        resizedPageIndex
+    }
+    val keptPageReached = pageReached ||
+            (pageIndex == null && pageReachable(keptPageIndex, sorted.size, effectivePageSize))
+    val storePageIndex = keptPageIndex != internalPageIndex
     SideEffect {
         indexPageSize = effectivePageSize
-        if (sizeMovedPage) {
-            internalPageIndex = resizedPageIndex
-            onPageIndexChange?.invoke(resizedPageIndex)
-        }
+        pageReached = keptPageReached
+        if (storePageIndex) internalPageIndex = keptPageIndex
+        // Only a size change is reported; clamping to fewer rows is silent.
+        if (sizeMovedPage) onPageIndexChange?.invoke(resizedPageIndex)
     }
     val totalPages = dataTablePageCount(sorted.size, effectivePageSize)
-    val currentPage = clampPageIndex(pageIndex ?: resizedPageIndex, totalPages)
-    // Only internal state is written here; controlled values belong to the caller.
-    LaunchedEffect(totalPages) {
-        internalPageIndex = clampPageIndex(internalPageIndex, totalPages)
-    }
+    val requestedPage = pageIndex ?: keptPageIndex
+    val currentPage = dataTableShownPage(requestedPage, sorted.size, effectivePageSize)
     val updatePageIndex: (Int) -> Unit = { next ->
         val target = clampPageIndex(next, totalPages)
-        if (target != currentPage) {
+        // Navigating replaces a held out-of-range internal page, even with the page already shown.
+        val held = if (pageIndex == null) internalPageIndex else currentPage
+        if (target != held) {
             if (pageIndex == null) internalPageIndex = target
             onPageIndexChange?.invoke(target)
         }
@@ -551,7 +580,8 @@ fun <T> DataTable(
     val updatePageSize: (Int) -> Unit = { size ->
         val newSize = size.coerceAtLeast(1)
         if (newSize != effectivePageSize) {
-            val newIndex = pageIndexAfterPageSizeChange(currentPage, effectivePageSize, newSize, sorted.size)
+            // From the requested page: the shown one is 0 while there are no rows.
+            val newIndex = pageIndexAtPageSize(requestedPage, effectivePageSize, newSize, sorted.size)
             if (pageSize == null) internalPageSize = newSize
             onPageSizeChange?.invoke(newSize)
             // When the index follows the size, the page moves only if the caller applies it (above).
@@ -561,7 +591,10 @@ fun <T> DataTable(
                     // Already counted in newSize, even if the caller takes control of the size now.
                     indexPageSize = newSize
                 }
-                if (newIndex != currentPage) onPageIndexChange?.invoke(newIndex)
+                // A controlled index moves relative to the page on screen, so its coerced value is
+                // not reported. With no rows there is none, and the request is what moves.
+                val held = if (pageIndex != null && sorted.isNotEmpty()) currentPage else requestedPage
+                if (newIndex != held) onPageIndexChange?.invoke(newIndex)
             }
         }
     }
@@ -579,8 +612,12 @@ fun <T> DataTable(
         override val pageSizeOptions: List<Int> = sizeOptions
         override val canPrev: Boolean get() = currentPage > 0
         override val canNext: Boolean get() = currentPage < totalPages - 1
-        override fun prev() = updatePageIndex(currentPage - 1)
-        override fun next() = updatePageIndex(currentPage + 1)
+        override fun prev() {
+            if (canPrev) updatePageIndex(currentPage - 1)
+        }
+        override fun next() {
+            if (canNext) updatePageIndex(currentPage + 1)
+        }
         override fun goTo(page: Int) = updatePageIndex(page)
         override fun setPageSize(size: Int) = updatePageSize(size)
     }
