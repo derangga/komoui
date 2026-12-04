@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.keyboardActionHandler
+import com.komoui.utils.rememberSyncedTextFieldState
 
 data class InputOTPBorderStyle(
     val default: Color,
@@ -131,12 +136,13 @@ fun InputOTP(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val sanitized = sanitizeOtp(value, keyboardType, length)
 
+    val synced = rememberSyncedTextFieldState(sanitized) { new ->
+        val filtered = sanitizeOtp(new, keyboardType, length)
+        if (filtered != sanitized) onValueChange(filtered)
+    }
+
     BasicTextField(
-        value = sanitized,
-        onValueChange = { new ->
-            val filtered = sanitizeOtp(new, keyboardType, length)
-            if (filtered != sanitized) onValueChange(filtered)
-        },
+        state = synced.state,
         modifier = modifier
             .minimumInteractiveComponentSize()
             // The visible slots are plain Boxes and the real field is size(0).alpha(0); without
@@ -148,13 +154,14 @@ fun InputOTP(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         enabled = enabled,
         readOnly = readOnly,
+        inputTransformation = synced.inputTransformation,
         textStyle = LocalTextStyle.current.copy(color = Color.Transparent),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        keyboardActions = keyboardActions,
-        singleLine = true,
+        onKeyboardAction = keyboardActionHandler(keyboardActions, ImeAction.Unspecified),
+        lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = interactionSource,
         cursorBrush = SolidColor(Color.Transparent),
-        decorationBox = { innerTextField ->
+        decorator = TextFieldDecorator { innerTextField ->
           Box {
             Box(modifier = Modifier.size(0.dp).alpha(0f)) { innerTextField() }
             Row(

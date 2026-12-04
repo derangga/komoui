@@ -59,6 +59,28 @@ fun InputExample() {
 
 `Field` does not pass its error to the control, so set `isError` on the control too.
 
+For a password, set `textObfuscationMode`. The field is then a single line and its text cannot be copied or cut. To change only how other text looks, pass an `outputTransformation`; it is ignored on a password field. `InputGroup` takes both parameters too.
+
+```kotlin
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import com.komoui.components.Input
+import com.komoui.components.Switch
+
+@Composable
+fun PasswordExample() {
+    var password by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+
+    Input(
+        value = password,
+        onValueChange = { password = it },
+        placeholder = "Password",
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        trailingIcon = { Switch(checked = visible, onCheckedChange = { visible = it }) },
+    )
+}
+```
+
 ## Input Group
 
 ```kotlin

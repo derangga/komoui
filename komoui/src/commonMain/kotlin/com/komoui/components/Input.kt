@@ -15,11 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -36,7 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.themes.KomoStyles
@@ -44,6 +49,8 @@ import com.komoui.themes.radius
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.keyboardActionHandler
+import com.komoui.utils.rememberSyncedTextFieldState
 
 enum class InputVariant {
     Outlined,
@@ -61,7 +68,8 @@ enum class InputVariant {
  * @param enabled Whether the input field is enabled for interaction.
  * @param readOnly Whether the input field is read-only.
  * @param isError Whether the input field is in an error state.
- * @param visualTransformation The visual transformation to be applied to the input field's text.
+ * @param outputTransformation Changes how the text is displayed without changing [value].
+ * Ignored when [textObfuscationMode] is set.
  * @param interactionSource The [MutableInteractionSource] that will be used to dispatch events when the input field is interacted with.
  * @param focusRequester Optional [FocusRequester] attached to the text field so callers can focus it programmatically.
  * @param leadingIcon Optional composable to display at the start of the input field.
@@ -70,10 +78,15 @@ enum class InputVariant {
  * @param maxLines The maximum number of lines for the input field.
  * @param minLines The minimum number of lines for the input field.
  * @param keyboardOptions Software keyboard options that contain type, capitalization, auto-correct and action.
- * @param keyboardActions When the input service emits an IME action, the corresponding callback is called.
+ * @param keyboardActions When the input service emits an IME action, the callback for
+ * [keyboardOptions]' imeAction is called, or onDone when it has none.
  * @param variant The visual style of the input field (Outlined or Underlined).
  * @param supportingText Optional composable to display as a supporting text below the input field.
  * @param colors [InputStyle] that will be used to resolve the colors used for this input in
+ * @param textObfuscationMode When not null, the field is a password field that obscures its text this way.
+ * A password field is always a single line, so [singleLine], [maxLines] and [minLines] are ignored, and
+ * its text cannot be copied or cut. Unless [keyboardOptions] says otherwise, it uses a password keyboard
+ * without auto-correct.
  */
 @Composable
 fun Input(
@@ -84,7 +97,7 @@ fun Input(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
     interactionSource: MutableInteractionSource? = null,
     focusRequester: FocusRequester? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
@@ -96,7 +109,8 @@ fun Input(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     variant: InputVariant = InputVariant.Outlined,
-    colors: InputStyle = InputDefaults.colors()
+    colors: InputStyle = InputDefaults.colors(),
+    textObfuscationMode: TextObfuscationMode? = null
 ) {
     val themeColors = MaterialTheme.styles
     val radius = MaterialTheme.radius
@@ -139,73 +153,100 @@ fun Input(
         }
     }
 
+    val synced = rememberSyncedTextFieldState(value, onValueChange)
+    val onKeyboardAction = keyboardActionHandler(keyboardActions, keyboardOptions.imeAction)
+    val fieldModifier = Modifier
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = KomoFieldDefaults.Height)
+        // Expose the error state to screen readers (visual-only border color otherwise).
+        .then(if (isError) Modifier.semantics { error("Invalid input") } else Modifier)
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .then(borderStyle)
+    val textStyle = MaterialTheme.komoTypography.body.copy(color = textColor)
+    val cursorBrush = SolidColor(themeColors.foreground)
+    val decorator = TextFieldDecorator { innerTextField ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            leadingIcon?.let {
+                Box(modifier = Modifier.padding(end = 8.dp)) {
+                    ProvideTextStyle(value = TextStyle(color = themeColors.mutedForeground)) {
+                        it()
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier.weight(1f),
+                // TopStart so the placeholder sits on the first line when minLines > 1.
+                contentAlignment = Alignment.TopStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.komoTypography.body.copy(
+                            color = placeholderColor
+                        )
+                    )
+                }
+                innerTextField()
+            }
+
+            trailingIcon?.let {
+                Box(modifier = Modifier.padding(start = 8.dp)) {
+                    ProvideTextStyle(value = TextStyle(color = themeColors.mutedForeground)) {
+                        it()
+                    }
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(modifier)
     ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = KomoFieldDefaults.Height)
-                // Expose the error state to screen readers (visual-only border color otherwise).
-                .then(if (isError) Modifier.semantics { error("Invalid input") } else Modifier)
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .then(borderStyle),
-            enabled = enabled,
-            readOnly = readOnly,
-            textStyle = MaterialTheme.komoTypography.body.copy(color = textColor),
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            minLines = minLines,
-            interactionSource = currentInteractionSource,
-            cursorBrush = SolidColor(themeColors.foreground),
-            decorationBox = { innerTextField ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    leadingIcon?.let {
-                        Box(modifier = Modifier.padding(end = 8.dp)) {
-                            ProvideTextStyle(value = TextStyle(color = themeColors.mutedForeground)) {
-                                it()
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        // TopStart so the placeholder sits on the first line when minLines > 1.
-                        contentAlignment = Alignment.TopStart
-                    ) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = MaterialTheme.komoTypography.body.copy(
-                                    color = placeholderColor
-                                )
-                            )
-                        }
-                        innerTextField()
-                    }
-
-                    trailingIcon?.let {
-                        Box(modifier = Modifier.padding(start = 8.dp)) {
-                            ProvideTextStyle(value = TextStyle(color = themeColors.mutedForeground)) {
-                                it()
-                            }
-                        }
-                    }
-                }
-            }
-        )
+        if (textObfuscationMode == null) {
+            BasicTextField(
+                state = synced.state,
+                modifier = fieldModifier,
+                enabled = enabled,
+                readOnly = readOnly,
+                inputTransformation = synced.inputTransformation,
+                textStyle = textStyle,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = onKeyboardAction,
+                lineLimits = if (singleLine) {
+                    TextFieldLineLimits.SingleLine
+                } else {
+                    TextFieldLineLimits.MultiLine(minHeightInLines = minLines, maxHeightInLines = maxLines)
+                },
+                interactionSource = currentInteractionSource,
+                cursorBrush = cursorBrush,
+                outputTransformation = outputTransformation,
+                decorator = decorator
+            )
+        } else {
+            BasicSecureTextField(
+                state = synced.state,
+                modifier = fieldModifier,
+                enabled = enabled,
+                readOnly = readOnly,
+                inputTransformation = synced.inputTransformation,
+                textStyle = textStyle,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
+                    .merge(keyboardOptions),
+                onKeyboardAction = onKeyboardAction,
+                interactionSource = currentInteractionSource,
+                cursorBrush = cursorBrush,
+                decorator = decorator,
+                textObfuscationMode = textObfuscationMode
+            )
+        }
 
         // Supporting Text
         supportingText?.let {

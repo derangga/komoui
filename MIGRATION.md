@@ -95,6 +95,13 @@ DataTable(
 )
 ```
 
+**A reload keeps the page.** This applies when you do not pass `pageIndex`.
+
+- When `items` empties and fills again in one step (100 rows, then 0, then 100), the table stays on its page. 0.4.1 went back to the first page.
+- When the rows come back in steps (100, 0, 20, 100), the table moves to the last page that the first non-empty batch has, if yours is past it, and stays there. In this example, at 10 rows per page, that is the second page (index 1).
+- When the rows shrink and then grow again, the table stays on the page it was moved to, as in 0.4.1.
+- The new `initialPageIndex` is held while rows are still loading. The table shows the last page it has until enough rows arrive, unless the user navigates or the page size changes while rows are shown.
+
 **The footer looks different.**
 
 - The default pagination is now numbered pages, centered. Before, it was Previous and Next buttons at the end.
@@ -118,6 +125,64 @@ pagination = {
 
 - New parameters sit between the old ones. If you pass `DataTable` arguments by position, switch to named arguments.
 - `PaginationScope` has new members: `pageSize`, `pageSizeOptions` and `setPageSize`. If you implement this interface yourself, add them.
+
+### Text fields
+
+`Input`, `InputGroup` and `InputOTP` are now built on Compose's state-based text fields. Their `value` and `onValueChange` parameters, and those of `Textarea`, `SidebarInput` and `ComboBox`, work as before.
+
+**Source change.** `Input` and `InputGroup` no longer take `visualTransformation`. In its place is `outputTransformation: OutputTransformation? = null`, which edits the displayed text without changing `value`. Rewrite your `VisualTransformation` as an `OutputTransformation`. You no longer write an offset mapping:
+
+```diff
+  Input(
+      value = phone,
+      onValueChange = { phone = it },
+-     visualTransformation = VisualTransformation { text ->
+-         TransformedText(AnnotatedString("+62 " + text.text), PrefixOffsetMapping(4)) // your OffsetMapping
+-     },
++     outputTransformation = OutputTransformation { insert(0, "+62 ") },
+  )
+```
+
+For passwords, use the new `textObfuscationMode` parameter, which is the last one:
+
+```diff
+  Input(
+      value = password,
+      onValueChange = { password = it },
+-     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
++     textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+  )
+```
+
+Import `TextObfuscationMode` from `androidx.compose.foundation.text.input`. When `textObfuscationMode` is not null, the field is a Compose `BasicSecureTextField`:
+
+- It is always a single line. `singleLine`, `maxLines` and `minLines` are ignored.
+- `outputTransformation` is ignored.
+- Its text cannot be copied or cut, also while it is visible.
+- It uses a password keyboard without auto-correct, unless your `keyboardOptions` say otherwise.
+- To show and hide the password, switch between modes as above. Switching to or from `null` replaces the field, which loses focus.
+
+**Keyboard actions.** `keyboardActions` still takes `KeyboardActions`. The callback is now chosen from `keyboardOptions.imeAction`, not from the action the keyboard sends:
+
+- With no `imeAction`, `onDone` runs when a soft keyboard sends an action, such as Done on a single-line field or on an Android number keyboard. A new line in a multi-line field does not run it.
+- Hardware Enter on a single-line field with no `imeAction` runs no callback, as in 0.4.1.
+- If a keyboard sends a different action than the one you asked for, the callback for the one you asked for runs. With no `imeAction`, that is `onDone`.
+
+### Drawer
+
+The default `sheetState` of `Drawer` is now `rememberBottomSheetState(initialValue = SheetValue.Hidden)`, because Material 3 deprecated `rememberModalBottomSheetState`. A short drawer now has a partially expanded state too, and `sheetState.show()` goes to it. To allow only the expanded state:
+
+```kotlin
+Drawer(
+    // ...
+    sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    ),
+)
+```
+
+This needs `@OptIn(ExperimentalMaterial3Api::class)`.
 
 ### Localized strings
 

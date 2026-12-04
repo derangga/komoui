@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +18,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
@@ -41,13 +42,15 @@ private val LocalInputGroupEnabled = compositionLocalOf { true }
  * @param readOnly Whether the input is read-only.
  * @param isError Whether the group is in an error state.
  * @param singleLine When true, the input will not allow multiple lines. Defaults to true.
- * @param visualTransformation The visual transformation applied to the text.
+ * @param outputTransformation Changes how the text is displayed without changing [value].
+ * Ignored when [textObfuscationMode] is set.
  * @param keyboardOptions Software keyboard options.
  * @param keyboardActions Callbacks for IME actions.
  * @param variant The visual style of the group (Outlined or Underlined).
  * @param supportingText Optional composable displayed below the group.
  * @param interactionSource Optional source for the text field's interactions.
  * @param focusRequester Optional [FocusRequester] to focus the text field programmatically.
+ * @param textObfuscationMode When not null, the field is a password field. See [Input].
  */
 @Composable
 fun InputGroup(
@@ -61,13 +64,14 @@ fun InputGroup(
     readOnly: Boolean = false,
     isError: Boolean = false,
     singleLine: Boolean = true,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     variant: InputVariant = InputVariant.Outlined,
     supportingText: @Composable (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    textObfuscationMode: TextObfuscationMode? = null
 ) {
     val styles = MaterialTheme.styles
     val addonColor = if (enabled) styles.mutedForeground else styles.mutedForeground.copy(alpha = 0.5f)
@@ -93,7 +97,7 @@ fun InputGroup(
         enabled = enabled,
         readOnly = readOnly,
         isError = isError,
-        visualTransformation = visualTransformation,
+        outputTransformation = outputTransformation,
         interactionSource = interactionSource,
         focusRequester = focusRequester,
         leadingIcon = leading?.let { addon(it) },
@@ -102,7 +106,8 @@ fun InputGroup(
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        variant = variant
+        variant = variant,
+        textObfuscationMode = textObfuscationMode
     )
 }
 
