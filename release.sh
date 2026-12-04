@@ -23,16 +23,33 @@ if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
   exit 1
 fi
 
+# Refresh the public ABI dump, which CI checks before publishing.
+ABI_DIR="komoui/api"
+# </dev/null keeps Gradle from consuming input meant for the prompts below.
+./gradlew :komoui:updateKotlinAbi </dev/null
+# Staged first so that new dump files show up in the diff.
+git add "$ABI_DIR"
+if ! git diff --cached --quiet -- "$ABI_DIR"; then
+  git --no-pager diff --cached --stat -- "$ABI_DIR"
+  echo "Public ABI changed. Review it with: git diff --cached $ABI_DIR"
+  read -p "Include these changes in release $VERSION? (y/n): " ACCEPT_ABI
+  if [ "$ACCEPT_ABI" != "y" ] && [ "$ACCEPT_ABI" != "Y" ]; then
+    git restore --source=HEAD --staged --worktree -- "$ABI_DIR"
+    echo "Release aborted. ABI dump changes discarded."
+    exit 1
+  fi
+fi
+
 # Update version in build.gradle.kts
 BUILD_FILE="komoui/build.gradle.kts"
 sed -i '' "s/version = \"[^\"]*\"/version = \"$VERSION\"/" "$BUILD_FILE"
 echo "Updated $BUILD_FILE to version $VERSION"
 
-# Commit only if the version actually changed.
-if git diff --quiet "$BUILD_FILE"; then
-  echo "Version already at $VERSION in $BUILD_FILE — skipping commit."
+# Commit only if the version or the ABI dump changed.
+git add "$BUILD_FILE"
+if git diff --cached --quiet; then
+  echo "Nothing to commit for $VERSION, skipping commit."
 else
-  git add "$BUILD_FILE"
   git commit -m "release: new version $VERSION"
 fi
 
