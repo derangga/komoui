@@ -64,3 +64,30 @@ fun rememberAnchoredPopupPositionProvider(
     val gapPx = with(LocalDensity.current) { gap.roundToPx() }
     return remember(gapPx, alignment) { AnchoredPopupPositionProvider(gapPx, alignment) }
 }
+
+/**
+ * Places a nested menu beside its item: after it in the reading direction, or before it when only
+ * that side has room. Kept inside the window vertically.
+ */
+internal object SubmenuPositionProvider : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val right = anchorBounds.right
+        val left = anchorBounds.left - popupContentSize.width
+        val fitsRight = right + popupContentSize.width <= windowSize.width
+        val fitsLeft = left >= 0
+        val x = if (layoutDirection == LayoutDirection.Rtl) {
+            if (fitsLeft || !fitsRight) left else right
+        } else {
+            if (fitsRight || !fitsLeft) right else left
+        }
+        return IntOffset(
+            x.coerceIn(0, max(0, windowSize.width - popupContentSize.width)),
+            anchorBounds.top.coerceIn(0, max(0, windowSize.height - popupContentSize.height)),
+        )
+    }
+}

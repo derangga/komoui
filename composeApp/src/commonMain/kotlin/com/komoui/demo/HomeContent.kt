@@ -32,6 +32,7 @@ object HomeContent {
         Content("Input Group", MainRoute.InputGroup.path),
         Content("Input OTP", MainRoute.InputOTP.path),
         Content("Kbd", MainRoute.Kbd.path),
+        Content("Multi Select", MainRoute.MultiSelect.path),
         Content("Pagination", MainRoute.Pagination.path),
         Content("Popover", MainRoute.Popover.path),
         Content("Progress", MainRoute.Progress.path),
@@ -51,5 +52,6 @@ object HomeContent {
         Content("Time Picker", MainRoute.TimePicker.path),
         Content("Toggle", MainRoute.Toggle.path),
         Content("Tooltip", MainRoute.Tooltip.path),
+        Content("Tri-state Checkbox", MainRoute.TriStateCheckbox.path),
     )
 }

@@ -95,5 +95,17 @@ fun ComboBoxPage() {
                 )
             }
         }
+
+        ContentPageWithTitle("3. Groups and disabled options") {
+            var selected by remember { mutableStateOf<String?>(null) }
+            ComboBox(
+                options = listOf("Apple", "Banana", "Carrot", "Leek"),
+                selectedOption = selected,
+                onOptionSelected = { selected = it },
+                modifier = Modifier.width(280.dp),
+                optionEnabled = { it != "Banana" },
+                optionGroup = { if (it == "Apple" || it == "Banana") "Fruits" else "Vegetables" }
+            )
+        }
     }
 }

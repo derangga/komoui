@@ -1,9 +1,35 @@
 # KomoUI migration guide
 
-This guide covers two upgrades:
+This guide covers three upgrades:
 
+- [0.5.0 to 0.5.1](#050-to-051)
 - [0.4.1 to 0.5.0](#041-to-050)
 - [`shadcn-ui-kmp` 0.2.x to KomoUI 0.3.0](#migrating-from-shadcn-ui-kmp-to-komoui). If you still use `shadcn-ui-kmp`, follow this one first.
+
+## 0.5.0 to 0.5.1
+
+Your source compiles without changes. Libraries that call `Select`, `ComboBox` or `KomoStrings` must be recompiled against 0.5.1, because these gained parameters.
+
+**Lists and menus**
+
+- `Select` and `ComboBox` highlight one option at a time: the selected one when the list opens, or else the first one you can pick. Arrow keys, typing and the mouse move the highlight. A selected option that is not highlighted shows only its check mark.
+- `ComboBox` now opens with the same short animation as `Select`.
+- `DropdownMenuItem` is also highlighted on hover and keyboard focus.
+- Cmd+B or Ctrl+B toggles the sidebar while something inside `SidebarProvider` has focus.
+
+**Text**
+
+More built-in text now comes from `KomoStrings`, such as "Loading" and the default placeholders. If you translate KomoUI, add the new keys. Until then they stay in English. Chart descriptions for screen readers are not translatable yet.
+
+**Checkbox and DataTable**
+
+- A `Checkbox` with `onCheckedChange = null` is display only. It no longer takes the tap or reserves a 48 dp touch target, so a clickable parent row works.
+- The `DataTable` header checkbox shows a dash when only some rows on the page are selected. Clicking it then selects the whole page.
+- `DataTable` sorts again for every new `items` list. If you derive the list, for example by filtering, wrap it in `remember`.
+
+**Charts**
+
+Scrollable charts limit their content to 262,000 px, because wider content could crash.
 
 ## 0.4.1 to 0.5.0
 

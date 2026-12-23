@@ -38,6 +38,7 @@ import com.komoui.demo.pages.components.InputGroupPage
 import com.komoui.demo.pages.components.InputOTPPage
 import com.komoui.demo.pages.components.InputPage
 import com.komoui.demo.pages.components.KbdPage
+import com.komoui.demo.pages.components.MultiSelectPage
 import com.komoui.demo.pages.components.PaginationPage
 import com.komoui.demo.pages.components.PopoverPage
 import com.komoui.demo.pages.components.ProgressPage
@@ -55,6 +56,7 @@ import com.komoui.demo.pages.components.SwitchPage
 import com.komoui.demo.pages.components.TabsPage
 import com.komoui.demo.pages.components.TextareaPage
 import com.komoui.demo.pages.components.TimePickerPage
+import com.komoui.demo.pages.components.TriStateCheckboxPage
 import com.komoui.demo.pages.components.TogglePage
 import com.komoui.demo.pages.components.TooltipPage
 import com.komoui.demo.pages.home.HomePage
@@ -158,6 +160,9 @@ fun ComponentNavigation(
         opaqueComposable(MainRoute.Kbd.path) {
             KbdPage()
         }
+        opaqueComposable(MainRoute.MultiSelect.path) {
+            MultiSelectPage()
+        }
         opaqueComposable(MainRoute.Pagination.path) {
             PaginationPage()
         }
@@ -208,6 +213,9 @@ fun ComponentNavigation(
         }
         opaqueComposable(MainRoute.TimePicker.path) {
             TimePickerPage()
+        }
+        opaqueComposable(MainRoute.TriStateCheckbox.path) {
+            TriStateCheckboxPage()
         }
         opaqueComposable(MainRoute.Toggle.path) {
             TogglePage()

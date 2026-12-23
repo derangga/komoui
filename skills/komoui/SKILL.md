@@ -82,14 +82,14 @@ Components marked "New" are not in 0.4.1 or older.
 | Card | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | [display.md](references/display.md) | |
 | Carousel | `Carousel` | [display.md](references/display.md) | |
 | Chart | `BarChart`, `LineChart`, `AreaChart`, `PieChart`, `RadialChart`, `ChartLegend` | [charts.md](references/charts.md) | Pie, radial and legend are new. |
-| Checkbox | `Checkbox` | [forms.md](references/forms.md) | |
+| Checkbox | `Checkbox`, `TriStateCheckbox` | [forms.md](references/forms.md) | `TriStateCheckbox` needs 0.5.1. |
 | Collapsible | `Collapsible` | [display.md](references/display.md) | |
-| Combobox | `ComboBox` | [forms.md](references/forms.md) | Capital `B`. Options are `String` only. |
+| Combobox | `ComboBox` | [forms.md](references/forms.md) | Capital `B`. Options are `String` only. For multiple choice, use `MultiSelect(searchable = true)`. |
 | Data Table | `DataTable`, `DefaultPagination` | [display.md](references/display.md) | |
 | Date Picker | `DatePicker`, `DateRangePicker` | [dates.md](references/dates.md) | |
 | Dialog | `Dialog`, `DialogTitle`, `DialogDescription`, `DialogAction`, `DialogCancel` | [overlays.md](references/overlays.md) | Driven by `open`. |
 | Drawer | `Drawer`, `DrawerTitle`, `DrawerDescription`, `DrawerAction`, `DrawerCancel` | [overlays.md](references/overlays.md) | Bottom sheet. |
-| Dropdown Menu | `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuSeparator` | [overlays.md](references/overlays.md) | |
+| Dropdown Menu | `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuSeparator`, `DropdownMenuLabel`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioItem`, `DropdownMenuShortcut`, `DropdownMenuSub` | [overlays.md](references/overlays.md) | All but the first three need 0.5.1. |
 | Empty | `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent` | [display.md](references/display.md) | |
 | Field, Form row | `Field` | [forms.md](references/forms.md) | New. There is no `Form` component. |
 | Hover Card | `HoverCard` | [overlays.md](references/overlays.md) | New. |
@@ -98,6 +98,7 @@ Components marked "New" are not in 0.4.1 or older.
 | Input OTP | `InputOTP` | [forms.md](references/forms.md) | |
 | Kbd | `Kbd`, `KbdGroup` | [display.md](references/display.md) | New. |
 | Label | `Label` | [forms.md](references/forms.md) | New. |
+| Multi Select | `MultiSelect` | [forms.md](references/forms.md) | Needs 0.5.1. |
 | Pagination | `Pagination` | [display.md](references/display.md) | New. Pages are 1-based. |
 | Popover | `Popover` | [overlays.md](references/overlays.md) | |
 | Progress | `Progress` | [display.md](references/display.md) | `progress` is 0 to 1. |

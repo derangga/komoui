@@ -97,6 +97,7 @@ fun Sheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val styles = MaterialTheme.styles
+    val paneName = MaterialTheme.komoStrings.sheet
 
     // Keep the dialog composed until the exit animation finishes.
     val visibleState = remember { MutableTransitionState(false) }
@@ -142,7 +143,7 @@ fun Sheet(
                 ) {
                     Column(
                         modifier = modifier
-                            .semantics { paneTitle = "Sheet" }
+                            .semantics { paneTitle = paneName }
                             .then(panelSize)
                             .background(styles.background)
                             .innerEdgeBorder(side, styles.border)

@@ -31,7 +31,7 @@ import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
 import com.komoui.utils.animatedBackground
 import com.komoui.utils.animatedBorder
-import com.komoui.utils.komoToggleable
+import com.komoui.utils.komoTriStateToggleable
 
 /**
  * A Jetpack Compose Checkbox component for KomoUI.
@@ -54,6 +54,24 @@ fun Checkbox(
     enabled: Boolean = true,
     colors: CheckboxStyle = CheckboxDefaults.colors()
 ) {
+    CheckboxImpl(
+        state = ToggleableState(checked),
+        onClick = onCheckedChange?.let { { it(!checked) } },
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+    )
+}
+
+/** Draws [Checkbox] and [TriStateCheckbox]. */
+@Composable
+internal fun CheckboxImpl(
+    state: ToggleableState,
+    onClick: (() -> Unit)?,
+    modifier: Modifier,
+    enabled: Boolean,
+    colors: CheckboxStyle,
+) {
     val radius = MaterialTheme.radius
 
     // Resolve all colors in a single block
@@ -63,7 +81,7 @@ fun Checkbox(
             border = colors.disabledColor,
             checkmark = colors.disabledCheckmarkColor
         )
-        checked -> ResolvedCheckboxColors(
+        state != ToggleableState.Off -> ResolvedCheckboxColors(
             background = colors.checkedColor,
             border = colors.checkedBorderColor,
             checkmark = colors.checkedCheckmarkColor
@@ -96,13 +114,12 @@ fun Checkbox(
     Box(
         modifier = modifier
             .then(
-                if (onCheckedChange != null) {
+                if (onClick != null) {
                     Modifier
-                        .komoToggleable(
-                            value = checked,
-                            onValueChange = onCheckedChange,
+                        .komoTriStateToggleable(
+                            state = state,
+                            onClick = onClick,
                             enabled = enabled,
-                            role = Role.Checkbox,
                             shape = RoundedCornerShape(radius.sm),
                             interactionSource = interactionSource,
                         )
@@ -112,7 +129,7 @@ fun Checkbox(
                     // Read-only state, merged into a clickable parent row if there is one.
                     Modifier.semantics {
                         role = Role.Checkbox
-                        toggleableState = ToggleableState(checked)
+                        toggleableState = state
                         if (!enabled) disabled()
                     }
                 }
@@ -125,9 +142,9 @@ fun Checkbox(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (checked) {
+        if (state != ToggleableState.Off) {
             Icon(
-                imageVector = KomoIcons.Check,
+                imageVector = if (state == ToggleableState.On) KomoIcons.Check else KomoIcons.Remove,
                 // Null: the box's semantics already announce checked state.
                 contentDescription = null,
                 tint = checkmarkColor,

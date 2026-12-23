@@ -97,7 +97,7 @@ KomoTheme {
 
 ## Components
 
-Accordion · Alert · AlertDialog · AspectRatio · Avatar · Badge · Breadcrumb · Button · ButtonGroup · Calendar · Card · Carousel · Charts (Bar/Line/Area/Pie/Radial) · Checkbox · Collapsible · Combobox · DataTable · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Field · HoverCard · Input · InputGroup · InputOTP · Kbd · Label · Pagination · Popover · Progress · RadioButton · ScrollArea · Select · Separator · Sheet · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs · Textarea · TimePicker · Toggle · ToggleGroup · Tooltip
+Accordion · Alert · AlertDialog · AspectRatio · Avatar · Badge · Breadcrumb · Button · ButtonGroup · Calendar · Card · Carousel · Charts (Bar/Line/Area/Pie/Radial) · Checkbox · Collapsible · Combobox · DataTable · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Field · HoverCard · Input · InputGroup · InputOTP · Kbd · Label · MultiSelect · Pagination · Popover · Progress · RadioButton · ScrollArea · Select · Separator · Sheet · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs · Textarea · TimePicker · Toggle · ToggleGroup · Tooltip
 
 ## Use with AI agents
 

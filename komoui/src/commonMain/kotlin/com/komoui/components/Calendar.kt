@@ -400,7 +400,7 @@ fun Calendar(
                 IconButton(onClick = { setMonth(currentMonth.minusMonths(1)) }, enabled = enabled) {
                     Icon(
                         imageVector = KomoIcons.KeyboardArrowLeft,
-                        contentDescription = "Previous Month",
+                        contentDescription = strings.previousMonth,
                         tint = colors.leftIconTint
                     )
                 }
@@ -425,7 +425,7 @@ fun Calendar(
                             )
                             Icon(
                                 imageVector = KomoIcons.KeyboardArrowDown,
-                                contentDescription = "Select Month",
+                                contentDescription = strings.selectMonth,
                                 tint = themeColors.foreground,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -448,7 +448,7 @@ fun Calendar(
                             )
                             Icon(
                                 imageVector = KomoIcons.KeyboardArrowDown,
-                                contentDescription = "Select Year",
+                                contentDescription = strings.selectYear,
                                 tint = themeColors.foreground,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -459,7 +459,7 @@ fun Calendar(
                 IconButton(onClick = { setMonth(currentMonth.plusMonths(1)) }, enabled = enabled) {
                     Icon(
                         imageVector = KomoIcons.KeyboardArrowRight,
-                        contentDescription = "Next Month",
+                        contentDescription = strings.nextMonth,
                         tint = colors.rightIconTint
                     )
                 }

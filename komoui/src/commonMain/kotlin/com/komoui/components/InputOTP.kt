@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.utils.keyboardActionHandler
 import com.komoui.utils.rememberSyncedTextFieldState
@@ -135,6 +136,7 @@ fun InputOTP(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val strings = MaterialTheme.komoStrings
     val sanitized = sanitizeOtp(value, keyboardType, length)
 
     val synced = rememberSyncedTextFieldState(sanitized) { new ->
@@ -149,8 +151,8 @@ fun InputOTP(
             // The visible slots are plain Boxes and the real field is size(0).alpha(0); without
             // this the component is invisible to screen readers. Describe progress + error state.
             .semantics {
-                contentDescription = "Verification code, ${sanitized.length} of $length digits entered"
-                if (isError) error("Invalid verification code")
+                contentDescription = strings.verificationCode(sanitized.length, length)
+                if (isError) error(strings.invalidVerificationCode)
             }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         enabled = enabled,

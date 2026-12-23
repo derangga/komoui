@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.LocalKomoStyles
 import kotlinx.coroutines.Job
@@ -216,6 +218,24 @@ fun Modifier.komoToggleable(
             onValueChange = onValueChange,
         )
         .komoStateDescription(stateDescription)
+
+/** [komoToggleable] for a checkbox that can also be indeterminate. */
+internal fun Modifier.komoTriStateToggleable(
+    state: ToggleableState,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    shape: Shape,
+    interactionSource: MutableInteractionSource,
+): Modifier =
+    komoFocusRing(interactionSource, enabled, shape)
+        .triStateToggleable(
+            state = state,
+            interactionSource = interactionSource,
+            indication = ripple(),
+            enabled = enabled,
+            role = Role.Checkbox,
+            onClick = onClick,
+        )
 
 /**
  * Selectable (tab/day/radio) with ripple, keyboard-focus ring, and role/state semantics.

@@ -1,5 +1,6 @@
 package com.komoui.components
 
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -164,5 +165,15 @@ class DataTableTest {
         assertEquals(listOf(3, 2, 1), sortedItems(rows, columns, SortState("n", SortDirection.DESC)))
         assertEquals(rows, sortedItems(rows, columns, SortState("n", SortDirection.NONE)))
         assertEquals(rows, sortedItems(rows, columns, SortState("missing", SortDirection.ASC)))
+    }
+
+    @Test
+    fun headerCheckboxReflectsThePageSelection() {
+        val page = setOf<Any>(1, 2)
+
+        assertEquals(ToggleableState.Off, pageSelectionState(page, setOf(3)))
+        assertEquals(ToggleableState.Indeterminate, pageSelectionState(page, setOf(2, 3)))
+        assertEquals(ToggleableState.On, pageSelectionState(page, setOf(1, 2, 3)))
+        assertEquals(ToggleableState.Off, pageSelectionState(emptySet(), setOf(1)))
     }
 }

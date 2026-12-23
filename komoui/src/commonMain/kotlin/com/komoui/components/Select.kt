@@ -1,15 +1,9 @@
 package com.komoui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,12 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,25 +28,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.komoui.themes.radius
 import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.themes.komoTypography
 import com.komoui.utils.KomoIcons
 import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
-import com.komoui.utils.rememberAnchoredPopupPositionProvider
 
 /**
  * A Jetpack Compose Select component for KomoUI.
@@ -72,6 +59,8 @@ import com.komoui.utils.rememberAnchoredPopupPositionProvider
  * @param modifier The modifier to be applied to the select container.
  * @param enabled Whether the select is interactive. When false, the component is visually dimmed and cannot be clicked.
  * @param placeholder The placeholder text to display when no option is selected.
+ * @param optionEnabled Whether an option can be picked. Disabled options are dimmed and skipped by the arrow keys.
+ * @param optionGroup The heading an option is listed under, or null for none. Options without a group come first.
  */
 @Composable
 fun <T> Select(
@@ -81,10 +70,93 @@ fun <T> Select(
     label: (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    placeholder: String = "Select option...",
+    placeholder: String = MaterialTheme.komoStrings.selectPlaceholder,
     isError: Boolean = false,
     supportingText: String? = null,
-    colors: FieldColors = KomoFieldDefaults.colors()
+    colors: FieldColors = KomoFieldDefaults.colors(),
+    optionEnabled: (T) -> Boolean = { true },
+    optionGroup: (T) -> String? = { null }
+) {
+    SelectField(
+        options = options,
+        displayText = selectedOption?.let { label(it) },
+        isSelected = { it == selectedOption },
+        onPick = onOptionSelected,
+        label = label,
+        modifier = modifier,
+        enabled = enabled,
+        placeholder = placeholder,
+        isError = isError,
+        supportingText = supportingText,
+        colors = colors,
+        optionEnabled = optionEnabled,
+        optionGroup = optionGroup,
+    )
+}
+
+/**
+ * A Jetpack Compose Select component for KomoUI.
+ * Provides a dropdown list for selecting a string option, appearing as a popover.
+ *
+ * This is a convenience overload for [List] of [String] options.
+ *
+ * @param options The list of string options to display in the select dropdown.
+ * @param selectedOption The currently selected option. Null if no option is selected.
+ * @param onOptionSelected Callback invoked when an option is selected. Provides the selected string.
+ * @param modifier The modifier to be applied to the select container.
+ * @param enabled Whether the select is interactive. When false, the component is visually dimmed and cannot be clicked.
+ * @param placeholder The placeholder text to display when no option is selected.
+ * @param optionEnabled Whether an option can be picked. Disabled options are dimmed and skipped by the arrow keys.
+ * @param optionGroup The heading an option is listed under, or null for none. Options without a group come first.
+ */
+@Composable
+fun Select(
+    options: List<String>,
+    selectedOption: String?,
+    onOptionSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String = MaterialTheme.komoStrings.selectPlaceholder,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    colors: FieldColors = KomoFieldDefaults.colors(),
+    optionEnabled: (String) -> Boolean = { true },
+    optionGroup: (String) -> String? = { null }
+) {
+    Select(
+        options = options,
+        selectedOption = selectedOption,
+        onOptionSelected = onOptionSelected,
+        label = { it },
+        modifier = modifier,
+        enabled = enabled,
+        placeholder = placeholder,
+        isError = isError,
+        supportingText = supportingText,
+        colors = colors,
+        optionEnabled = optionEnabled,
+        optionGroup = optionGroup
+    )
+}
+
+/** Trigger and popup behind [Select] and [MultiSelect]. With [multiple] the popup stays open after a pick. */
+@Composable
+internal fun <T> SelectField(
+    options: List<T>,
+    displayText: String?,
+    isSelected: (T) -> Boolean,
+    onPick: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier,
+    enabled: Boolean,
+    placeholder: String,
+    isError: Boolean,
+    supportingText: String?,
+    colors: FieldColors,
+    optionEnabled: (T) -> Boolean,
+    optionGroup: (T) -> String?,
+    filter: ((List<T>, String) -> List<T>)? = null,
+    multiple: Boolean = false,
 ) {
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
@@ -92,8 +164,6 @@ fun <T> Select(
 
     // Width of the trigger, so the popup can match it. Position/flipping is handled by the provider.
     var inputWidthPx by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val positionProvider = rememberAnchoredPopupPositionProvider()
 
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusVisible()
@@ -113,8 +183,6 @@ fun <T> Select(
         animationSpec = tween(200), label = "selectArrowRotation"
     )
 
-    val displayText = selectedOption?.let { label(it) }
-
     Column(modifier = modifier.alpha(if (enabled) 1f else 0.5f)) {
         // Input field that triggers the dropdown
         Box(
@@ -124,12 +192,13 @@ fun <T> Select(
                 .onSizeChanged { inputWidthPx = it.width }
                 .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
                 .clip(RoundedCornerShape(radius.md))
+                .openOnArrowKeys(enabled) { expanded = true }
                 .komoClickable(
                     onClick = { expanded = !expanded },
                     enabled = enabled,
                     role = Role.DropdownList,
                     shape = RoundedCornerShape(radius.md),
-                    stateDescription = if (expanded) "Expanded" else "Collapsed",
+                    stateDescription = if (expanded) MaterialTheme.komoStrings.expanded else MaterialTheme.komoStrings.collapsed,
                     interactionSource = interactionSource,
                 )
                 .padding(horizontal = 12.dp),
@@ -145,6 +214,8 @@ fun <T> Select(
                     text = displayText ?: placeholder,
                     color = if (displayText != null) colors.text else colors.placeholder,
                     style = MaterialTheme.komoTypography.body,
+                    maxLines = if (multiple) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
@@ -162,115 +233,22 @@ fun <T> Select(
             FieldSupportingText(supportingText, isError, colors)
         }
 
-        // Dropdown Popup
         if (expanded) {
-            Popup(
-                popupPositionProvider = positionProvider,
-                properties = PopupProperties(focusable = true), // Make popup focusable to handle outside clicks
-                onDismissRequest = { expanded = false }
-            ) {
-                // Drive visibility from false -> true after composition so the enter transition plays.
-                val transitionState = remember { MutableTransitionState(false) }
-                transitionState.targetState = true
-                AnimatedVisibility(
-                    visibleState = transitionState,
-                    enter = fadeIn(animationSpec = tween(150)) + expandVertically(animationSpec = tween(150))
-                ) {
-                    // Dropdown content container
-                    Box(
-                        modifier = Modifier.shadow(1.dp, RoundedCornerShape(radius.lg))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(with(density) { inputWidthPx.toDp() }) // Match width of the input field
-                                .clip(RoundedCornerShape(radius.lg))
-                                .background(styles.popover)
-                                .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
-                                .padding(8.dp)
-                        ) {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 200.dp)
-                            ) {
-                                items(options) { option ->
-                                    val isSelected = option == selectedOption
-                                    val optionBackgroundColor = if (isSelected) styles.accent else styles.popover
-                                    val optionTextColor = if (isSelected) styles.accentForeground else styles.popoverForeground
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(radius.sm))
-                                            .background(optionBackgroundColor)
-                                            .clickable {
-                                                onOptionSelected(option)
-                                                expanded = false
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = label(option),
-                                            color = optionTextColor,
-                                            style = MaterialTheme.komoTypography.body,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = KomoIcons.Check,
-                                                contentDescription = "Selected",
-                                                tint = styles.accentForeground,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            OptionPopup(
+                options = options,
+                label = label,
+                isSelected = isSelected,
+                onPick = {
+                    onPick(it)
+                    if (!multiple) expanded = false
+                },
+                onDismiss = { expanded = false },
+                width = with(LocalDensity.current) { inputWidthPx.toDp() }, // Match width of the input field
+                optionEnabled = optionEnabled,
+                optionGroup = optionGroup,
+                filter = filter,
+                multiple = multiple,
+            )
         }
     }
-}
-
-/**
- * A Jetpack Compose Select component for KomoUI.
- * Provides a dropdown list for selecting a string option, appearing as a popover.
- *
- * This is a convenience overload for [List] of [String] options.
- *
- * @param options The list of string options to display in the select dropdown.
- * @param selectedOption The currently selected option. Null if no option is selected.
- * @param onOptionSelected Callback invoked when an option is selected. Provides the selected string.
- * @param modifier The modifier to be applied to the select container.
- * @param enabled Whether the select is interactive. When false, the component is visually dimmed and cannot be clicked.
- * @param placeholder The placeholder text to display when no option is selected.
- */
-@Composable
-fun Select(
-    options: List<String>,
-    selectedOption: String?,
-    onOptionSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    placeholder: String = "Select option...",
-    isError: Boolean = false,
-    supportingText: String? = null,
-    colors: FieldColors = KomoFieldDefaults.colors()
-) {
-    Select(
-        options = options,
-        selectedOption = selectedOption,
-        onOptionSelected = onOptionSelected,
-        label = { it },
-        modifier = modifier,
-        enabled = enabled,
-        placeholder = placeholder,
-        isError = isError,
-        supportingText = supportingText,
-        colors = colors
-    )
 }

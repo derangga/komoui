@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
@@ -147,7 +148,7 @@ fun TableRow(
         Modifier.komoClickable(
             onClick = onClick,
             role = Role.Button,
-            stateDescription = if (selected) "Selected" else null,
+            stateDescription = if (selected) MaterialTheme.komoStrings.selected else null,
         )
     } else Modifier
     Row(
@@ -453,9 +454,8 @@ internal fun <T> sortedItems(
  *
  * All rows of the current page are composed at once, not lazily, so page large data.
  *
- * Note: the existing [Checkbox] does not support an indeterminate visual; the header checkbox
- * is checked iff all rows on the current page are selected, and clicking it toggles the whole
- * page.
+ * The header checkbox covers the current page: checked when all its rows are selected, a dash when
+ * only some are. Clicking it selects the whole page, or clears it when all rows are selected.
  *
  * @param items Full unsorted, unpaginated data set. A new list instance is sorted again, so
  *      remember a list you derive, for example by filtering.
@@ -623,7 +623,7 @@ fun <T> DataTable(
 
     val pageItems = dataTablePageItems(sorted, currentPage, effectivePageSize)
     val pageKeys = pageItems.map(rowKey).toSet()
-    val allOnPageSelected = pageKeys.isNotEmpty() && selectedKeySet.containsAll(pageKeys)
+    val pageSelection = pageSelectionState(pageKeys, selectedKeySet)
 
     // The row callbacks never change, so rows can skip; they read the latest values when called.
     val latestSelection by rememberUpdatedState(selectedKeySet)
@@ -675,14 +675,14 @@ fun <T> DataTable(
                 TableRow(modifier = Modifier.width(totalWidth)) {
                     if (enableSelection) {
                         TableHead(modifier = Modifier.width(selectionColumnWidth)) {
-                            Checkbox(
-                                checked = allOnPageSelected,
-                                onCheckedChange = { checked ->
+                            TriStateCheckbox(
+                                state = pageSelection,
+                                onClick = {
                                     val next = selectedKeySet.toMutableSet()
-                                    if (checked) {
-                                        next.addAll(pageKeys)
-                                    } else {
+                                    if (pageSelection == ToggleableState.On) {
                                         next.removeAll(pageKeys)
+                                    } else {
+                                        next.addAll(pageKeys)
                                     }
                                     updateSelection(next)
                                 }
@@ -834,6 +834,7 @@ private fun SortableHeader(
     onClick: () -> Unit
 ) {
     val styles = MaterialTheme.styles
+    val strings = MaterialTheme.komoStrings
     val isActive = sort.columnId == column.id && sort.direction != SortDirection.NONE
     val clickable = column.sortable && column.comparator != null
 
@@ -842,10 +843,10 @@ private fun SortableHeader(
             onClick = onClick,
             role = Role.Button,
             stateDescription = when {
-                !isActive -> "Not sorted"
-                sort.direction == SortDirection.ASC -> "Sorted ascending"
-                sort.direction == SortDirection.DESC -> "Sorted descending"
-                else -> "Not sorted"
+                !isActive -> strings.notSorted
+                sort.direction == SortDirection.ASC -> strings.sortedAscending
+                sort.direction == SortDirection.DESC -> strings.sortedDescending
+                else -> strings.notSorted
             },
         )
     } else Modifier
@@ -873,12 +874,19 @@ private fun SortableHeader(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = "Sort ${column.header}",
+                contentDescription = strings.sortBy(column.header),
                 tint = styles.mutedForeground,
                 modifier = Modifier.size(14.dp)
             )
         }
     }
+}
+
+/** State of the header checkbox for a page with [pageKeys]. */
+internal fun pageSelectionState(pageKeys: Set<Any>, selected: Set<Any>): ToggleableState = when {
+    pageKeys.none { it in selected } -> ToggleableState.Off
+    selected.containsAll(pageKeys) -> ToggleableState.On
+    else -> ToggleableState.Indeterminate
 }
 
 internal fun nextSort(current: SortState, columnId: String): SortState {

@@ -175,6 +175,17 @@ internal object KomoIcons {
         }
     }
 
+    val Remove: ImageVector by lazy {
+        materialIcon("Filled.Remove") {
+            moveTo(19.0f, 13.0f)
+            horizontalLineTo(5.0f)
+            verticalLineToRelative(-2.0f)
+            horizontalLineToRelative(14.0f)
+            verticalLineToRelative(2.0f)
+            close()
+        }
+    }
+
     val Search: ImageVector by lazy {
         materialIcon("Filled.Search") {
             moveTo(15.5f, 14.0f)

@@ -53,4 +53,34 @@ class PopupPositioningTest {
         assertEquals(596, position(nearBottom).y)
         assertEquals(754, position(tall).y)
     }
+
+    private fun submenuPosition(anchor: IntRect, direction: LayoutDirection = LayoutDirection.Ltr) =
+        SubmenuPositionProvider.calculatePosition(anchor, window, direction, popup)
+
+    @Test
+    fun submenuOpensInTheReadingDirection() {
+        val anchor = IntRect(left = 300, top = 100, right = 500, bottom = 140)
+
+        assertEquals(IntOffset(500, 100), submenuPosition(anchor))
+        assertEquals(IntOffset(100, 100), submenuPosition(anchor, LayoutDirection.Rtl))
+    }
+
+    @Test
+    fun submenuFlipsAtTheWindowEdge() {
+        val nearRight = IntRect(left = 700, top = 100, right = 900, bottom = 140)
+        val nearLeft = IntRect(left = 100, top = 100, right = 300, bottom = 140)
+
+        assertEquals(500, submenuPosition(nearRight).x)
+        assertEquals(300, submenuPosition(nearLeft, LayoutDirection.Rtl).x)
+    }
+
+    @Test
+    fun submenuStaysInsideTheWindow() {
+        val nearBottom = IntRect(left = 300, top = 760, right = 500, bottom = 800)
+        val fullWidth = IntRect(left = 0, top = 100, right = 1000, bottom = 140)
+
+        assertEquals(700, submenuPosition(nearBottom).y)
+        assertEquals(800, submenuPosition(fullWidth).x)
+        assertEquals(0, submenuPosition(fullWidth, LayoutDirection.Rtl).x)
+    }
 }

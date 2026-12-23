@@ -44,6 +44,30 @@ data class KomoStrings(
         "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
     ),
     val rowsPerPage: String = "Rows per page",
+    val selected: String = "Selected",
+    val loading: String = "Loading",
+    val dialog: String = "Dialog",
+    val alertDialog: String = "Alert dialog",
+    val sheet: String = "Sheet",
+    val previousMonth: String = "Previous Month",
+    val nextMonth: String = "Next Month",
+    val selectMonth: String = "Select Month",
+    val selectYear: String = "Select Year",
+    val am: String = "AM",
+    val pm: String = "PM",
+    val selectPlaceholder: String = "Select option...",
+    val datePlaceholder: String = "Pick a date",
+    val dateRangePlaceholder: String = "Pick a date range",
+    val timePlaceholder: String = "Pick a time",
+    val notSorted: String = "Not sorted",
+    val sortedAscending: String = "Sorted ascending",
+    val sortedDescending: String = "Sorted descending",
+    val sortBy: (column: String) -> String = { column -> "Sort $column" },
+    val invalidInput: String = "Invalid input",
+    val invalidVerificationCode: String = "Invalid verification code",
+    val verificationCode: (entered: Int, length: Int) -> String = { entered, length ->
+        "Verification code, $entered of $length digits entered"
+    },
 )
 
 internal val LocalKomoStrings = staticCompositionLocalOf { KomoStrings() }

@@ -140,6 +140,27 @@ fun MenuExample() {
 }
 ```
 
+From 0.5.1, a menu can also hold these parts:
+
+```kotlin
+import com.komoui.components.DropdownMenuCheckboxItem
+import com.komoui.components.DropdownMenuLabel
+import com.komoui.components.DropdownMenuRadioItem
+import com.komoui.components.DropdownMenuShortcut
+import com.komoui.components.DropdownMenuSub
+
+DropdownMenuLabel("View")
+DropdownMenuCheckboxItem(checked = statusBar, onCheckedChange = { statusBar = it }) { Text("Status bar") }
+DropdownMenuRadioItem(selected = side == "Left", onClick = { side = "Left" }) { Text("Left") }
+DropdownMenuItem(onClick = { menuOpen = false }) {
+    Text("Search")
+    DropdownMenuShortcut("⌘K") // only shows the text
+}
+DropdownMenuSub("Share") {
+    DropdownMenuItem(onClick = { menuOpen = false }) { Text("Email") }
+}
+```
+
 ## Tooltip and Hover Card
 
 Both are new and wrap their trigger.

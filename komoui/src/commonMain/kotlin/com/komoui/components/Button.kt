@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.themes.KomoStyles
+import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.radius
 import com.komoui.themes.styles
@@ -251,7 +252,8 @@ fun Button(
     // must precede the defaultMinSize size modifier. Covers the sub-48 sizes (Xs 32, IconSm 28).
     // While loading the button is disabled, so announce "Loading" rather than only "disabled".
     val loadingModifier = if (loading) {
-        Modifier.semantics { stateDescription = "Loading" }
+        val loadingDescription = MaterialTheme.komoStrings.loading
+        Modifier.semantics { stateDescription = loadingDescription }
     } else Modifier
     // Inside a ButtonGroup items must touch, so the 48.dp target is skipped (also inside the M3 Surface,
     // via the local); nested content gets the outer target size and no group shape back.

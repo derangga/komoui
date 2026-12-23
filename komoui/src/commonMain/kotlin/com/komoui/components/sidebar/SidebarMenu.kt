@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.components.Skeleton
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 import com.komoui.utils.komoClickable
@@ -157,7 +158,7 @@ fun SidebarMenuButton(
                         onClick = clickHandler,
                         role = Role.Button,
                         shape = shape,
-                        stateDescription = if (isActive) "Selected" else null,
+                        stateDescription = if (isActive) MaterialTheme.komoStrings.selected else null,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -175,7 +176,7 @@ fun SidebarMenuButton(
                         onClick = clickHandler,
                         role = Role.Button,
                         shape = shape,
-                        stateDescription = if (isActive) "Selected" else null,
+                        stateDescription = if (isActive) MaterialTheme.komoStrings.selected else null,
                     )
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -405,7 +406,7 @@ fun SidebarMenuSubButton(
                 onClick = clickHandler,
                 role = Role.Button,
                 shape = shape,
-                stateDescription = if (isActive) "Selected" else null,
+                stateDescription = if (isActive) MaterialTheme.komoStrings.selected else null,
             )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -24,6 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -39,6 +46,9 @@ import com.komoui.themes.styles
  *
  * Both controlled (`open` + `onOpenChange`) and uncontrolled (`defaultOpen`) modes are
  * supported. Mobile open state is always uncontrolled and session-scoped.
+ *
+ * Cmd+B or Ctrl+B toggles the sidebar while something inside the provider has focus. For a shortcut
+ * that always works, pass [open] and flip it from your window's key handler.
  *
  * ```
  * SidebarProvider(side = Left, variant = Inset, collapsible = Icon) {
@@ -132,6 +142,14 @@ fun SidebarProvider(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // Not a preview handler, so a text editor inside can use Ctrl+B for bold.
+            .onKeyEvent { event ->
+                val toggles = event.type == KeyEventType.KeyDown && event.key == Key.B &&
+                    (event.isMetaPressed || event.isCtrlPressed) &&
+                    collapsible != SidebarCollapsible.None
+                if (toggles) state.toggleSidebar()
+                toggles
+            }
             .then(if (wrapperBackground != Color.Unspecified) Modifier.background(wrapperBackground) else Modifier),
     ) {
         CompositionLocalProvider(

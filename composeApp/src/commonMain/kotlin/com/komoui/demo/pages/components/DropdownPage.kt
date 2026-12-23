@@ -18,14 +18,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.komoui.components.Button
 import com.komoui.components.DropdownMenu
+import com.komoui.components.DropdownMenuCheckboxItem
 import com.komoui.components.DropdownMenuItem
+import com.komoui.components.DropdownMenuLabel
+import com.komoui.components.DropdownMenuRadioItem
 import com.komoui.components.DropdownMenuSeparator
+import com.komoui.components.DropdownMenuShortcut
+import com.komoui.components.DropdownMenuSub
 import com.komoui.demo.components.Layout
 
 @Composable
 fun DropDownPage() {
     Layout {
         var showDropdown by remember { mutableStateOf(false) }
+        var showStatusBar by remember { mutableStateOf(true) }
+        var panelSide by remember { mutableStateOf("Left") }
 
         Text(
             "Dropdown",
@@ -49,8 +56,10 @@ fun DropDownPage() {
                     }
                 }
             ) {
+                DropdownMenuLabel("My account")
                 DropdownMenuItem(onClick = { showDropdown = false /* Handle New Team */ }) {
                     Text("New Team")
+                    DropdownMenuShortcut("⌘T")
                 }
                 DropdownMenuItem(onClick = { showDropdown = false /* Handle Settings */ }) {
                     Text("Settings")
@@ -59,6 +68,20 @@ fun DropDownPage() {
                     Text("Keyboard shortcuts")
                 }
                 DropdownMenuSeparator()
+                DropdownMenuCheckboxItem(checked = showStatusBar, onCheckedChange = { showStatusBar = it }) {
+                    Text("Status bar")
+                }
+                DropdownMenuSeparator()
+                listOf("Left", "Right").forEach {
+                    DropdownMenuRadioItem(selected = panelSide == it, onClick = { panelSide = it }) {
+                        Text("Panel $it")
+                    }
+                }
+                DropdownMenuSeparator()
+                DropdownMenuSub("Invite users") {
+                    DropdownMenuItem(onClick = { showDropdown = false }) { Text("Email") }
+                    DropdownMenuItem(onClick = { showDropdown = false }) { Text("Message") }
+                }
                 DropdownMenuItem(onClick = { showDropdown = false /* Handle GitHub */ }) {
                     Text("GitHub")
                 }

@@ -36,6 +36,7 @@ import com.komoui.themes.radius
 import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
@@ -64,7 +65,7 @@ fun DatePicker(
     modifier: Modifier = Modifier,
     selectedDate: LocalDate? = null,
     dateTimeFormat: DateFormatter? = null,
-    placeholder: String = "Pick a date",
+    placeholder: String = MaterialTheme.komoStrings.datePlaceholder,
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
@@ -110,7 +111,7 @@ fun DateRangePicker(
     modifier: Modifier = Modifier,
     selectedRange: DateRange? = null,
     dateTimeFormat: DateFormatter? = null,
-    placeholder: String = "Pick a date range",
+    placeholder: String = MaterialTheme.komoStrings.dateRangePlaceholder,
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
@@ -200,7 +201,7 @@ internal fun DatePickerScaffold(
                     enabled = enabled,
                     role = Role.DropdownList,
                     shape = RoundedCornerShape(radius.md),
-                    stateDescription = if (showCalendarPopup) "Expanded" else "Collapsed",
+                    stateDescription = if (showCalendarPopup) MaterialTheme.komoStrings.expanded else MaterialTheme.komoStrings.collapsed,
                     interactionSource = interactionSource,
                 )
                 .padding(horizontal = 12.dp),

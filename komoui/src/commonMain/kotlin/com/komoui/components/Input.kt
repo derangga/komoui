@@ -46,6 +46,7 @@ import com.komoui.themes.KomoStyles
 import com.komoui.themes.radius
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.utils.animatedBackground
 import com.komoui.utils.animatedBorder
@@ -155,11 +156,12 @@ fun Input(
 
     val synced = rememberSyncedTextFieldState(value, onValueChange)
     val onKeyboardAction = keyboardActionHandler(keyboardActions, keyboardOptions.imeAction)
+    val invalidInput = MaterialTheme.komoStrings.invalidInput
     val fieldModifier = Modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = KomoFieldDefaults.Height)
         // Expose the error state to screen readers (visual-only border color otherwise).
-        .then(if (isError) Modifier.semantics { error("Invalid input") } else Modifier)
+        .then(if (isError) Modifier.semantics { error(invalidInput) } else Modifier)
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(borderStyle)
     val textStyle = MaterialTheme.komoTypography.body.copy(color = textColor)

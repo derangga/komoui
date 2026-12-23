@@ -57,13 +57,14 @@ fun Dialog(
     properties: DialogProperties = DialogProperties()
 ) {
     val styles = MaterialTheme.styles
+    val paneName = MaterialTheme.komoStrings.dialog
     val radius = MaterialTheme.radius
 
     if (open) {
         ComposeDialog(onDismissRequest = onDismissRequest, properties = properties) {
             Column(
                 modifier = modifier
-                    .semantics { paneTitle = "Dialog" }
+                    .semantics { paneTitle = paneName }
                     .fillMaxWidth()
                     .background(styles.background, RoundedCornerShape(radius.lg))
                     .border(1.dp, styles.border, RoundedCornerShape(radius.lg))

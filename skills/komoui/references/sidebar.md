@@ -199,6 +199,10 @@ SidebarFooter {
 }
 ```
 
+## Keyboard shortcut
+
+From 0.5.1, Cmd+B or Ctrl+B toggles the sidebar while something inside `SidebarProvider` has focus. For a shortcut that always works, pass `open` and `onOpenChange`, and flip your own state from your window's key handler.
+
 ## Theming
 
 Reads from `MaterialTheme.styles`:

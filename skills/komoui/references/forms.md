@@ -137,6 +137,8 @@ fun SelectionExample() {
 }
 ```
 
+`TriStateCheckbox` (0.5.1) takes a `ToggleableState` and draws a dash when it is `Indeterminate`. You decide the next state in `onClick`.
+
 ## Radio Group
 
 ```kotlin
@@ -173,6 +175,27 @@ fun SelectExample() {
         label = { "Year $it" },
     )
     ComboBox(options = listOf("Apple", "Banana"), selectedOption = fruit, onOptionSelected = { fruit = it })
+}
+```
+
+From 0.5.1, both also take `optionEnabled` and `optionGroup`, and `MultiSelect` picks several options:
+
+```kotlin
+import com.komoui.components.MultiSelect
+
+@Composable
+fun MultiSelectExample() {
+    var fruits by remember { mutableStateOf(setOf<String>()) }
+
+    MultiSelect(
+        options = listOf("Apple", "Banana", "Carrot"),
+        selectedOptions = fruits,
+        onSelectionChange = { fruits = it },
+        label = { it },
+        searchable = true,
+        optionEnabled = { it != "Banana" },
+        optionGroup = { if (it == "Carrot") "Vegetables" else "Fruits" },
+    )
 }
 ```
 

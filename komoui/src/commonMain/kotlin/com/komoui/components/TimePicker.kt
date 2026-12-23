@@ -26,7 +26,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
+import com.komoui.themes.KomoStrings
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 import com.komoui.utils.komoClickable
@@ -52,7 +54,7 @@ fun TimePicker(
     selectedTime: LocalTime? = null,
     is24Hour: Boolean = false,
     minuteStep: Int = 1,
-    placeholder: String = "Pick a time",
+    placeholder: String = MaterialTheme.komoStrings.timePlaceholder,
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
@@ -62,9 +64,11 @@ fun TimePicker(
 ) {
     require(minuteStep in 1..60 && 60 % minuteStep == 0) { "minuteStep must divide 60, was $minuteStep" }
 
+    val strings = MaterialTheme.komoStrings
+
     DatePickerScaffold(
         modifier = modifier,
-        displayText = selectedTime?.let { formatTime(it, is24Hour) },
+        displayText = selectedTime?.let { formatTime(it, is24Hour, strings) },
         hasValue = selectedTime != null,
         placeholder = placeholder,
         enabled = enabled,
@@ -100,7 +104,7 @@ fun TimePicker(
                 TimeColumn(
                     values = listOf(false, true),
                     selected = current.hour >= 12,
-                    label = { if (it) "PM" else "AM" },
+                    label = { if (it) strings.pm else strings.am },
                     onSelect = { onTimeSelected(timeFor(hourTo12(current.hour), current.minute, it, false)) }
                 )
             }
@@ -136,7 +140,7 @@ private fun <T> TimeColumn(
                         onClick = { onSelect(value) },
                         role = Role.RadioButton,
                         shape = RoundedCornerShape(radius.md),
-                        stateDescription = if (isSelected) "Selected" else null,
+                        stateDescription = if (isSelected) MaterialTheme.komoStrings.selected else null,
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -158,11 +162,11 @@ internal fun hourTo12(hour: Int): Int = if (hour % 12 == 0) 12 else hour % 12
 internal fun timeFor(hour: Int, minute: Int, pm: Boolean, is24Hour: Boolean): LocalTime =
     LocalTime(if (is24Hour) hour else hour % 12 + if (pm) 12 else 0, minute)
 
-internal fun formatTime(time: LocalTime, is24Hour: Boolean): String {
+internal fun formatTime(time: LocalTime, is24Hour: Boolean, strings: KomoStrings = KomoStrings()): String {
     val mm = time.minute.toString().padStart(2, '0')
     return if (is24Hour) {
         "${time.hour.toString().padStart(2, '0')}:$mm"
     } else {
-        "${hourTo12(time.hour)}:$mm ${if (time.hour >= 12) "PM" else "AM"}"
+        "${hourTo12(time.hour)}:$mm ${if (time.hour >= 12) strings.pm else strings.am}"
     }
 }

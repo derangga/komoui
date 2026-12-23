@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.utils.komoClickable
 
@@ -117,7 +118,7 @@ fun Accordion(
                             .fillMaxWidth()
                             .komoClickable(
                                 role = Role.Button,
-                                stateDescription = if (isExpanded) "Expanded" else "Collapsed",
+                                stateDescription = if (isExpanded) MaterialTheme.komoStrings.expanded else MaterialTheme.komoStrings.collapsed,
                                 onClick = {
                                     val next = if (singleItemExpand) {
                                         if (isExpanded) emptySet() else setOf(item.id)

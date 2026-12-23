@@ -25,6 +25,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
+import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 
 /**
@@ -53,13 +54,14 @@ fun AlertDialog(
     )
 ) {
     val styles = MaterialTheme.styles
+    val paneName = MaterialTheme.komoStrings.alertDialog
     val radius = MaterialTheme.radius
 
     if (open) {
         Dialog(onDismissRequest = onDismissRequest, properties = properties) {
             Column(
                 modifier = modifier
-                    .semantics { paneTitle = "Alert dialog" }
+                    .semantics { paneTitle = paneName }
                     .fillMaxWidth()
                     .background(styles.background, RoundedCornerShape(radius.lg))
                     .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
