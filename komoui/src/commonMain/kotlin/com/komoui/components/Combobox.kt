@@ -36,7 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +52,7 @@ import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
@@ -99,15 +100,11 @@ fun ComboBox(
         }
     }
 
-    val filteredOptions = remember(options, searchText) {
-        filterComboboxOptions(options, searchText)
-    }
-
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusVisible()
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val currentBorderColor by animateColorAsState(
+    val currentBorderColor = animateColorAsState(
         targetValue = when {
             isError -> colors.errorBorder
             !enabled -> colors.border
@@ -127,12 +124,10 @@ fun ComboBox(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(KomoFieldDefaults.Height)
-                .onGloballyPositioned { coordinates ->
-                    inputWidthPx = coordinates.size.width
-                }
+                .onSizeChanged { inputWidthPx = it.width }
                 .clip(RoundedCornerShape(radius.md))
                 .background(containerBackground)
-                .border(1.dp, currentBorderColor, RoundedCornerShape(radius.md))
+                .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
                 .then(
                     if (enabled) {
                         Modifier.komoClickable(
@@ -218,6 +213,9 @@ fun ComboBox(
                             focusRequester = searchFocusRequester,
                         )
 
+                        val filteredOptions = remember(options, searchText) {
+                            filterComboboxOptions(options, searchText)
+                        }
                         if (filteredOptions.isEmpty()) {
                             Text(
                                 text = MaterialTheme.komoStrings.noResultsFound,
@@ -235,10 +233,7 @@ fun ComboBox(
                             ) {
                                 items(filteredOptions) { option ->
                                     val isSelected = option == selectedOption
-                                    val optionBackgroundColor by animateColorAsState(
-                                        targetValue = if (isSelected) styles.accent else Color.Transparent,
-                                        animationSpec = tween(100), label = "optionBackgroundColor"
-                                    )
+                                    val optionBackgroundColor = if (isSelected) styles.accent else Color.Transparent
 
                                     Row(
                                         modifier = Modifier

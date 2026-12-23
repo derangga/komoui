@@ -140,9 +140,9 @@ data class User(val id: Int, val name: String)
 
 @Composable
 fun DataTableExample(users: List<User>) {
-    DataTable(
-        items = users,
-        columns = listOf(
+    // Remembered, so the comparator stays the same and rows are not sorted again.
+    val columns = remember {
+        listOf(
             DataTableColumn<User>(
                 id = "name",
                 header = "Name",
@@ -151,7 +151,11 @@ fun DataTableExample(users: List<User>) {
                 comparator = compareBy { it.name },
                 cell = { Text(it.name) },
             ),
-        ),
+        )
+    }
+    DataTable(
+        items = users,
+        columns = columns,
         rowKey = { it.id },
         enableSelection = true,
     )

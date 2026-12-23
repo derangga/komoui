@@ -3,7 +3,6 @@ package com.komoui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -11,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -21,9 +19,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.KomoStyles
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.komoToggleable
 
 /**
@@ -51,24 +51,24 @@ fun Switch(
     val thumbSize = 16.dp
     val borderWidth = 1.dp
 
-    val thumbOffset by animateFloatAsState(
+    val thumbOffset = animateFloatAsState(
         targetValue = with(density) {
             if (checked) (switchWidth - thumbSize - borderWidth * 2).toPx() else borderWidth.toPx()
         },
         animationSpec = tween(durationMillis = 150), label = "thumbOffset"
     )
 
-    val trackColor by animateColorAsState(
+    val trackColor = animateColorAsState(
         targetValue = if (checked) colors.checkedTrack else colors.uncheckedTrack,
         animationSpec = tween(durationMillis = 150), label = "trackColor"
     )
 
-    val borderColor by animateColorAsState(
+    val borderColor = animateColorAsState(
         targetValue = if (checked) colors.checkedBorder else colors.uncheckedBorder,
         animationSpec = tween(durationMillis = 150), label = "borderColor"
     )
 
-    val thumbColor by animateColorAsState(
+    val thumbColor = animateColorAsState(
         targetValue = if (checked) colors.checkedThumb else colors.uncheckedThumb,
         animationSpec = tween(durationMillis = 150), label = "thumbColor"
     )
@@ -98,24 +98,27 @@ fun Switch(
                 }
             )
             .size(width = switchWidth, height = switchHeight)
-            .border(1.dp, borderColor.copy(alpha = if (enabled) 1f else disabledAlpha), CircleShape)
+            .animatedBorder(borderWidth, CircleShape) {
+                borderColor.value.copy(alpha = if (enabled) 1f else disabledAlpha)
+            }
             .drawBehind {
                 val trackCornerRadius = CornerRadius(switchHeight.toPx() / 2f)
                 val thumbRadius = thumbSize.toPx() / 2f
 
                 // Draw track
                 drawRoundRect(
-                    color = trackColor.copy(alpha = if (enabled) 1f else disabledAlpha),
+                    color = trackColor.value.copy(alpha = if (enabled) 1f else disabledAlpha),
                     size = Size(size.width, size.height),
                     cornerRadius = trackCornerRadius
                 )
 
                 // Draw thumb
+                val thumbX = thumbOffset.value + thumbRadius
                 drawCircle(
-                    color = thumbColor.copy(alpha = if (enabled) 1f else disabledAlpha),
+                    color = thumbColor.value.copy(alpha = if (enabled) 1f else disabledAlpha),
                     radius = thumbRadius,
                     center = Offset(
-                        x = thumbOffset + thumbRadius,
+                        x = if (layoutDirection == LayoutDirection.Rtl) size.width - thumbX else thumbX,
                         y = size.height / 2f
                     )
                 )

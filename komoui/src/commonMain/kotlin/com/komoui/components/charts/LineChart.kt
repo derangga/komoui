@@ -29,7 +29,8 @@ import kotlin.math.sign
  *
  * When [scrollable] is true the plot area scrolls horizontally and each
  * x-category is given at least [minColumnWidth] of space. The y-axis labels
- * stay pinned on the left. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
+ * stay pinned on the left. The content is capped at 262,000 px (Compose's layout limit), so with thousands of
+ * categories columns get narrower than [minColumnWidth]. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
  * (a plain drag scrolls).
  *
  * [scrollState] is used only when [scrollable] is true and the content is wider than the viewport.
@@ -93,9 +94,8 @@ fun LineChart(
             val plotRect = geo.plotRect
             val stroke = Stroke(width = strokePx)
             val markers = ArrayList<List<Offset>>(geo.series.size)
-            val paths = geo.series.map { s ->
-                // Clamp to the shared column count so a longer series doesn't draw past the plot.
-                val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
+            val paths = geo.values.map { values ->
+                val raw = geo.positions(values)
                 markers.add(pointMarkerPositions(raw, showPoints, geo.slotWidth, dotPx))
                 buildLinePath(decimateForPlot(raw, plotRect.width), smooth)
             }
@@ -188,9 +188,9 @@ internal fun buildLinePath(points: List<Offset>, smooth: Boolean): Path {
         return path
     }
 
-    monotoneControlPoints(points).forEachIndexed { i, (c1, c2) ->
+    forEachMonotoneSegment(points) { i, c1x, c1y, c2x, c2y ->
         val end = points[i + 1]
-        path.cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
+        path.cubicTo(c1x, c1y, c2x, c2y, end.x, end.y)
     }
     return path
 }
@@ -202,8 +202,18 @@ internal fun buildLinePath(points: List<Offset>, smooth: Boolean): Path {
  * get a zero slope. Uses per-segment dx, so x spacing may be non-uniform.
  */
 internal fun monotoneControlPoints(points: List<Offset>): List<Pair<Offset, Offset>> {
+    val out = ArrayList<Pair<Offset, Offset>>()
+    forEachMonotoneSegment(points) { _, c1x, c1y, c2x, c2y -> out.add(Offset(c1x, c1y) to Offset(c2x, c2y)) }
+    return out
+}
+
+/** The maths behind [monotoneControlPoints], handing each segment's control points to [emit] unboxed. */
+private inline fun forEachMonotoneSegment(
+    points: List<Offset>,
+    emit: (segment: Int, c1x: Float, c1y: Float, c2x: Float, c2y: Float) -> Unit,
+) {
     val n = points.size
-    if (n < 2) return emptyList()
+    if (n < 2) return
 
     val h = FloatArray(n - 1) { points[it + 1].x - points[it].x }
     val s = FloatArray(n - 1) { if (h[it] > 0f) (points[it + 1].y - points[it].y) / h[it] else 0f }
@@ -217,10 +227,9 @@ internal fun monotoneControlPoints(points: List<Offset>): List<Pair<Offset, Offs
         m[i] = (sign(s[i - 1]) + sign(s[i])) * minOf(abs(s[i - 1]), abs(s[i]), 0.5f * abs(p))
     }
 
-    return List(n - 1) { i ->
+    for (i in 0 until n - 1) {
         val a = points[i]
         val b = points[i + 1]
-        Offset(a.x + h[i] / 3f, a.y + m[i] * h[i] / 3f) to
-            Offset(b.x - h[i] / 3f, b.y - m[i + 1] * h[i] / 3f)
+        emit(i, a.x + h[i] / 3f, a.y + m[i] * h[i] / 3f, b.x - h[i] / 3f, b.y - m[i + 1] * h[i] / 3f)
     }
 }

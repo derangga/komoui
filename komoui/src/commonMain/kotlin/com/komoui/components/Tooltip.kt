@@ -64,9 +64,12 @@ fun Tooltip(
     // Set by a press so a click hides the hover tooltip until the pointer leaves and re-enters.
     var hoverDismissed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(hovered) { if (!hovered) hoverDismissed = false }
-    LaunchedEffect(longPressed) {
-        if (longPressed) {
+    // Composed only when there is work, so an idle tooltip starts no coroutine.
+    if (hoverDismissed && !hovered) {
+        LaunchedEffect(Unit) { hoverDismissed = false }
+    }
+    if (longPressed) {
+        LaunchedEffect(Unit) {
             delay(LONG_PRESS_TOOLTIP_VISIBLE_MILLIS)
             longPressed = false
         }

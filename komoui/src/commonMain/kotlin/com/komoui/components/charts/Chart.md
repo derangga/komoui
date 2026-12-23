@@ -32,16 +32,16 @@ Axis and value labels are drawn with `drawText(textLayoutResult = ...)`. Call `t
 `Modifier.chartGestures` shares the pointer stream with `horizontalScroll` and with any vertically scrolling parent. It consumes nothing until the gesture is decided:
 
 - **Tap** (up within long-press timeout and slop): selects the column; tapping the selected column clears it.
-- **Horizontal drag past slop**: scrubs, but only when the chart isn't actually scrolling (`scrolls = needsScroll`). A vertical drag is left to the parent.
+- **Horizontal drag past slop**: scrubs, but only when the chart isn't actually scrolling (`scrolls` is true when `horizontalScroll` is attached, and `HorizontalBarPlot` also passes it to leave vertical drags to the parent). A vertical drag is left to the parent.
 - **Long press, then drag**: scrubs in either mode. While scrolling, a plain drag before the long press is left to `horizontalScroll`.
 
 Claiming on down (the old `chartScrub`) starved `horizontalScroll`, which is why tooltips used to be disabled in scrollable mode. Don't bring that back.
 
 ### 5. Key `remember` on content-equal data
 
-`ChartSeries` / `ChartPoint` are `@Immutable data class`es, so a freshly allocated but equal `series` list doesn't change `remember(series)` keys and doesn't restart the data morph. Keep them data classes. The same goes for lambdas you pass into `ChartScaffold` (`prepareOverlay`, formatters): `remember` them, or use a named `object` like `DefaultYLabelFormatter`. An unstable lambda changes every recomposition and rebuilds the draw caches — and the scaffold recomposes on every scrub frame because of the tooltip.
+`ChartSeries` / `ChartPoint` are `@Immutable data class`es, so a freshly allocated but equal `series` list doesn't change `remember(series)` keys and doesn't restart the data morph. Keep them data classes. The same goes for lambdas you pass into `ChartScaffold` (`prepareOverlay`, formatters): `remember` them, or use a named `object` like `DefaultYLabelFormatter`. An unstable lambda changes every recomposition and rebuilds the draw caches.
 
-### 6. `BoxWithConstraints` viewport math is in `Dp`, not `Int`
+### 6. `BoxWithConstraints` (scrollable only) viewport math is in `Dp`, not `Int`
 
 Inside `BoxWithConstraints`, `maxWidth` is already a `Dp` (NOT `constraints.maxWidth`, which is `Int` pixels):
 
@@ -49,6 +49,8 @@ Inside `BoxWithConstraints`, `maxWidth` is already a `Dp` (NOT `constraints.maxW
 val viewportDp = maxWidth                       // Dp
 val rawContentDp = minColumnWidth * columnCount // Dp
 ```
+
+A non-scrollable chart uses no subcomposition. `scrollContentWidth` caps the content at `MaxScrollContentPx`, because `Constraints` throws beyond about 262,000 px.
 
 ### 7. Y domain and ticks come from `niceAxis`, nothing else
 
@@ -60,7 +62,7 @@ With the default `yLabelFormatter`, tick labels use `formatTick` (step-aware, "1
 
 ### 9. Keep per-frame state out of composition and out of the series layer
 
-- Only the scrub overlay layer reads `scrub.index`. The series layer must never read it, or every scrub frame re-records all bars / paths.
+- Only the scrub overlay layer and the tooltip composable read `scrub.index`. The series layer must never read it, or every scrub frame re-records all bars / paths.
 - Animated values and `scrollState.value` are read in draw or layout lambdas (`onDrawBehind`, `Modifier.layout`), not in composition.
 
 ### 10. commonTest can't touch `Path`, `TextMeasurer` or the Compose runtime
@@ -76,7 +78,7 @@ ChartCommon.kt
   ├─ x labels:     xLabelLayout, xLabelStride, clampLabelLeft
   ├─ gestures:     columnAt, Modifier.chartGestures, ChartScrubState
   ├─ cache phase:  prepareAxesAndGrid, prepareYAxis, prepareScrubIndicator, drawScrubDots / scrubDotsOverlay
-  ├─ data morph:   lerpSeries (SeriesTransition, private)
+  ├─ data morph:   seriesValues, lerpValues, SeriesTransition (one FloatArray per series)
   ├─ tooltip:      tooltipX, Modifier.chartTooltipPlacement, ChartTooltip
   ├─ a11y:         chartSemanticsLabel
   └─ ChartScaffold, chartLabelStyle
@@ -93,15 +95,13 @@ ChartScaffold layout:
   Column(modifier.semantics { contentDescription = chartSemanticsLabel(...) }) {
     Row(.fillMaxWidth().height(chartHeight)) {
       Spacer(yAxisWidth) + drawWithCache(prepareYAxis)        // pinned y-axis
-      BoxWithConstraints(weight(1f)) {
-        Box(fillMaxSize + horizontalScroll(scrollState) if needsScroll) {
-          Box(width(contentWidthDp), chartGestures) {
+      scrollable ? BoxWithConstraints + horizontalScroll(scrollState) if needsScroll : (no wrapper) {
+          Box(content width, chartGestures) {
             Spacer + graphicsLayer + drawWithCache(prepareAxesAndGrid)   // static: grid + x labels
             Spacer + graphicsLayer + drawWithCache(preparePlot)          // series: reads intro progress + morph only
-            Spacer + graphicsLayer + drawWithCache(indicator + prepareOverlay)  // overlay: only reader of scrub.index
-            ChartTooltip(Modifier.chartTooltipPlacement(...))            // clamped to visible viewport, animated
+            Spacer + graphicsLayer + drawWithCache(indicator + prepareOverlay)  // overlay: interpolates only while selected
+            ScaffoldTooltip(Modifier.chartTooltipPlacement(...))         // reads scrub.index; clamped, animated
           }
-        }
       }
     }
   }
@@ -111,12 +111,12 @@ Each chart supplies `preparePlot: CacheDrawScope.(ChartPlotGeometry) -> DrawScop
 
 ## Recipe — adding a new Cartesian chart
 
-Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadialChart`) don't fit `ChartScaffold`; they are standalone and share `PolarChartCommon.kt`.
+Worked example: `ScatterChart`. Polar charts (`PieChart`, `RadialChart`) don't fit `ChartScaffold`; they are standalone and share `PolarChartCommon.kt`. They read their size only while drawing, laying out and handling taps; don't put it in state, or the chart composes twice.
 
 1. **Reuse the model.** Use `ChartSeries` / `ChartPoint`; add `typealias ScatterSeries = ChartSeries` if you want a chart-specific name.
 2. **Create `ScatterChart.kt`** in `components/charts/`. Copy `LineChart.kt` as the template; keep the standard public parameters (`modifier`, `axisOptions`, `showTooltip`, `showLegend`, `animate`, `chartHeight`, `scrollable`, `minColumnWidth`, `legendPosition`, `legendToggleable`, and `scrollState` last). Call `rememberVisibleSeries` and wrap the chart in `ChartWithLegend`, as `LineChart.kt` does; `ChartScaffold` no longer draws the legend.
 3. **Read theme colors and px sizes at composable scope**, and `remember` any overlay lambda (pitfalls 2 and 5).
-4. **Call `ChartScaffold`** with `topInset` (e.g. `lineChartTopInset(strokeWidth)` so the max point isn't clipped), `forceZeroBaseline`, an optional `prepareOverlay`, and a `preparePlot` that positions points with `geo.positions(...)` / `geo.yFor(...)` and draws them in the returned lambda (`drawCircle` per point). Respect `progress` for the intro animation.
+4. **Call `ChartScaffold`** with `topInset` (e.g. `lineChartTopInset(strokeWidth)` so the max point isn't clipped), `forceZeroBaseline`, an optional `prepareOverlay`, and a `preparePlot` that positions points with `geo.positions(geo.values[i])` / `geo.yFor(...)` (y values come from `geo.values`, never `geo.series[i].points`, or the data morph is silently lost; `geo.series` is for colors) and draws them in the returned lambda (`drawCircle` per point). Respect `progress` for the intro animation.
 5. **Put the math in pure functions** and add tests in `commonTest` (pitfall 10).
 6. **Wire the demo:** add a `ContentPageWithTitle("N. Scatter chart") { ScatterChart(...) }` section to `ChartPage.kt`, with colors from `MaterialTheme.styles.chart1..chart5`.
 7. **Verify on both targets:**

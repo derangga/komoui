@@ -173,6 +173,15 @@ class BarLayoutTest {
         assertEquals(2, tooltipEntries(s, 0, fmt).size)
     }
 
+    @Test
+    fun displayedValuesReplaceTheDataValues() {
+        val s = listOf(series("a", 10f), series("b", 20f))
+        val values = listOf(floatArrayOf(1f), floatArrayOf(-2f))
+        assertEquals(1f, stackedSegments(s, 0, values).positiveTotal)
+        assertEquals(-2f, stackedSegments(s, 0, values).negativeTotal)
+        assertEquals(listOf(1f, -2f), barSpecsForSlot(s, 0, false, 0f, 100f, 1f, values) { it }.map { it.end })
+    }
+
     // Horizontal layout geometry.
 
     private val insets = PlotInsets(left = 50f, top = 10f, bottom = 20f)

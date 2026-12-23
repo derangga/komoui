@@ -22,10 +22,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +92,8 @@ fun TableHeader(
 /**
  * Body section of a [Table]. Stack [TableRow]s vertically. The last row should pass
  * `showBottomBorder = false`.
+ *
+ * All rows are composed at once, not lazily, so page large data.
  */
 @Composable
 fun TableBody(
@@ -383,8 +390,13 @@ internal fun pageIndexAfterRowsChange(pageIndex: Int, reached: Boolean, itemCoun
     if (reached && itemCount > 0) dataTableShownPage(pageIndex, itemCount, pageSize) else pageIndex
 
 /** The rows shown on the 0-based [pageIndex]. [pageIndex] is expected to be already clamped. */
-internal fun <T> dataTablePageItems(items: List<T>, pageIndex: Int, pageSize: Int): List<T> =
-    items.drop(pageIndex * pageSize).take(pageSize)
+internal fun <T> dataTablePageItems(items: List<T>, pageIndex: Int, pageSize: Int): List<T> {
+    // Long math: the offsets can pass Int.MAX_VALUE.
+    val from = (pageIndex.toLong() * pageSize).coerceIn(0L, items.size.toLong())
+    val to = (from + pageSize).coerceIn(from, items.size.toLong())
+    // Copied, so a later change to [items] cannot break the view.
+    return items.subList(from.toInt(), to.toInt()).toList()
+}
 
 /**
  * The page index to show after the page size changes from [oldSize] to [newSize], so the first row
@@ -439,12 +451,16 @@ internal fun <T> sortedItems(
  * The table scrolls horizontally — declare per-column [DataTableColumn.width] in [Dp] and the
  * row width is the sum of those plus the optional selection column.
  *
+ * All rows of the current page are composed at once, not lazily, so page large data.
+ *
  * Note: the existing [Checkbox] does not support an indeterminate visual; the header checkbox
  * is checked iff all rows on the current page are selected, and clicking it toggles the whole
  * page.
  *
- * @param items Full unsorted, unpaginated data set.
- * @param columns Column definitions.
+ * @param items Full unsorted, unpaginated data set. A new list instance is sorted again, so
+ *      remember a list you derive, for example by filtering.
+ * @param columns Column definitions. Remember this list: a comparator built inline is a new one on
+ *      each recomposition, so the rows are sorted again.
  * @param rowKey Stable key for an item. Used for selection identity.
  * @param modifier Modifier applied to the outer container.
  * @param enableSelection When true a leading checkbox column is auto-prepended.
@@ -532,7 +548,13 @@ fun <T> DataTable(
         onSelectionChange?.invoke(next)
     }
 
-    val sorted = remember(items, effectiveSort, columns) { sortedItems(items, columns, effectiveSort) }
+    // Not keyed on [columns], only on what orders the rows. A new list counts even when equal to the
+    // old one; derivedStateOf sees in-place changes.
+    val comparator = columns.firstOrNull { it.id == effectiveSort.columnId }?.comparator
+    val sorted by remember(ByReference(items), comparator, effectiveSort.direction) {
+        // By reference: a replacement that is equal to the old item must still show.
+        derivedStateOf(referentialEqualityPolicy()) { sortedItems(items, columns, effectiveSort) }
+    }
 
     // Page size and index: controlled when non-null, else internal. The displayed index is always
     // coerced into range, so a stale or out-of-range value never shows an invalid page.
@@ -602,6 +624,25 @@ fun <T> DataTable(
     val pageItems = dataTablePageItems(sorted, currentPage, effectivePageSize)
     val pageKeys = pageItems.map(rowKey).toSet()
     val allOnPageSelected = pageKeys.isNotEmpty() && selectedKeySet.containsAll(pageKeys)
+
+    // The row callbacks never change, so rows can skip; they read the latest values when called.
+    val latestSelection by rememberUpdatedState(selectedKeySet)
+    val latestUpdateSelection by rememberUpdatedState(updateSelection)
+    val latestRowKey by rememberUpdatedState(rowKey)
+    val latestOnRowClick by rememberUpdatedState(onRowClick)
+    val selectRow: (T, Boolean) -> Unit = remember {
+        { item, checked ->
+            val itemKey = latestRowKey(item)
+            val next = latestSelection.toMutableSet()
+            if (checked) {
+                next.add(itemKey)
+            } else {
+                next.remove(itemKey)
+            }
+            latestUpdateSelection(next)
+        }
+    }
+    val clickRow: (T) -> Unit = remember { { item -> latestOnRowClick?.invoke(item) } }
 
     // Rebuilt every composition so it never exposes stale controlled values.
     val sizeOptions = pageSizeOptions // the object's own property would shadow the parameter
@@ -691,40 +732,19 @@ fun <T> DataTable(
                     }
                 } else {
                     pageItems.forEachIndexed { index, item ->
-                        val key = rowKey(item)
-                        val isSelected = key in selectedKeySet
-                        TableRow(
-                            modifier = Modifier.width(totalWidth),
-                            onClick = onRowClick?.let { { it(item) } },
-                            selected = isSelected,
-                            showBottomBorder = index != pageItems.lastIndex
-                        ) {
-                            if (enableSelection) {
-                                TableCell(modifier = Modifier.width(selectionColumnWidth)) {
-                                    Checkbox(
-                                        checked = isSelected,
-                                        onCheckedChange = { checked ->
-                                            val next = selectedKeySet.toMutableSet()
-                                            if (checked) {
-                                                next.add(key)
-                                            } else {
-                                                next.remove(key)
-                                            }
-                                            updateSelection(next)
-                                        }
-                                    )
-                                }
-                            }
-                            columns.forEachIndexed { ci, col ->
-                                val isLast = ci == columns.lastIndex
-                                TableCell(
-                                    modifier = Modifier
-                                        .width(col.width)
-                                        .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
-                                ) {
-                                    col.cell(this, item)
-                                }
-                            }
+                        val itemKey = rowKey(item)
+                        key(itemKey) {
+                            DataTableRow(
+                                row = ByReference(item),
+                                columns = columns,
+                                totalWidth = totalWidth,
+                                enableSelection = enableSelection,
+                                selectionColumnWidth = selectionColumnWidth,
+                                selected = itemKey in selectedKeySet,
+                                showBottomBorder = index != pageItems.lastIndex,
+                                onClick = if (onRowClick != null) clickRow else null,
+                                onSelectedChange = selectRow
+                            )
                         }
                     }
                 }
@@ -757,6 +777,53 @@ fun <T> DataTable(
             }
         }
         with(paginationScope) { pagination() }
+    }
+}
+
+/** Compares [value] by reference, so a new instance counts as a change even when it is equal. */
+@Immutable
+private class ByReference<T>(val value: T) {
+    override fun equals(other: Any?): Boolean = other is ByReference<*> && other.value === value
+    override fun hashCode(): Int = value.hashCode()
+}
+
+/** One body row of [DataTable], a composable of its own so an unchanged row is skipped. */
+@Composable
+private fun <T> DataTableRow(
+    row: ByReference<T>,
+    columns: List<DataTableColumn<T>>,
+    totalWidth: Dp,
+    enableSelection: Boolean,
+    selectionColumnWidth: Dp,
+    selected: Boolean,
+    showBottomBorder: Boolean,
+    onClick: ((T) -> Unit)?,
+    onSelectedChange: (T, Boolean) -> Unit
+) {
+    TableRow(
+        modifier = Modifier.width(totalWidth),
+        onClick = onClick?.let { { it(row.value) } },
+        selected = selected,
+        showBottomBorder = showBottomBorder
+    ) {
+        if (enableSelection) {
+            TableCell(modifier = Modifier.width(selectionColumnWidth)) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = { checked -> onSelectedChange(row.value, checked) }
+                )
+            }
+        }
+        columns.forEachIndexed { index, col ->
+            val isLast = index == columns.lastIndex
+            TableCell(
+                modifier = Modifier
+                    .width(col.width)
+                    .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
+            ) {
+                col.cell(this, row.value)
+            }
+        }
     }
 }
 

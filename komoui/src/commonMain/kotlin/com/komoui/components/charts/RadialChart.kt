@@ -14,16 +14,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.komoui.themes.styles
 import kotlin.math.abs
 import kotlin.math.min
@@ -127,16 +128,10 @@ fun RadialChart(
     val tooltipGapPx = with(density) { 8.dp.toPx() }
     val emptyColor = MaterialTheme.styles.muted
 
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val frame = remember(canvasSize, expandPx) {
-        polarFrame(canvasSize.width.toFloat(), canvasSize.height.toFloat(), expandPx / 2f)
+    // Only called while drawing, laying out and handling taps, so a resize never recomposes.
+    val geometryFor: (Size) -> RadialGeometry = remember(visible.size, expandPx, thicknessPx, gapPx, innerRadiusFraction) {
+        { size -> radialGeometry(size, visible.size, expandPx / 2f, thicknessPx, gapPx, innerRadiusFraction) }
     }
-    val minInner = frame.outerRadius * innerRadiusFraction.coerceIn(0f, 0.95f)
-    // An empty chart still lays out one ring, drawn as a muted track.
-    val rings = remember(visible.size, frame, thicknessPx, gapPx, minInner) {
-        radialRings(maxOf(visible.size, 1), frame.outerRadius, thicknessPx, gapPx, minInner)
-    }
-    val holeRadius = rings.lastOrNull()?.let { it.radius - it.thickness / 2f } ?: minInner
 
     val toggle: (String) -> Unit = { key ->
         // Hiding the selected item clears the selection, so showing it again doesn't bring the tooltip back.
@@ -156,45 +151,46 @@ fun RadialChart(
         Box(
             modifier = Modifier
                 .size(chartHeight)
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(visible, rings, frame, startAngle, sweep, animate) {
+                .pointerInput(visible, geometryFor, startAngle, sweep, animate) {
                     detectTapGestures { offset ->
-                        val hit = if (visible.isEmpty()) null else radialRingAt(offset, frame.center, rings, startAngle, sweep)
+                        val geometry = geometryFor(size.toSize())
+                        val hit = if (visible.isEmpty()) null
+                        else radialRingAt(offset, geometry.frame.center, geometry.rings, startAngle, sweep)
                         scope.launch { selection.tap(hit?.let { visible[it].key }, animate) }
                     }
                 }
-                .drawBehind {
-                    if (visible.isEmpty()) {
-                        rings.firstOrNull()?.let {
-                            drawStrokeArc(emptyColor, startAngle, sweep, frame.center, it.radius, it.thickness, StrokeCap.Round)
+                .graphicsLayer()
+                .drawWithCache {
+                    val geometry = geometryFor(size)
+                    val center = geometry.frame.center
+                    onDrawBehind {
+                        if (visible.isEmpty()) {
+                            geometry.rings.firstOrNull()?.let {
+                                drawStrokeArc(emptyColor, startAngle, sweep, center, it.radius, it.thickness, StrokeCap.Round)
+                            }
+                            return@onDrawBehind
                         }
-                        return@drawBehind
-                    }
-                    val p = progress.value
-                    rings.forEachIndexed { i, ring ->
-                        val item = visible[i]
-                        val width = ring.thickness + expandPx * selection.emphasis(item.key)
-                        drawStrokeArc(
-                            item.color.copy(alpha = TRACK_ALPHA), startAngle, sweep,
-                            frame.center, ring.radius, width, StrokeCap.Round,
-                        )
-                        if (sweeps[i] > 0f) {
-                            drawStrokeArc(item.color, startAngle, sweeps[i] * p, frame.center, ring.radius, width, StrokeCap.Round)
+                        val p = progress.value
+                        geometry.rings.forEachIndexed { i, ring ->
+                            val item = visible[i]
+                            val width = ring.thickness + expandPx * selection.emphasis(item.key)
+                            drawStrokeArc(
+                                item.color.copy(alpha = TRACK_ALPHA), startAngle, sweep,
+                                center, ring.radius, width, StrokeCap.Round,
+                            )
+                            if (sweeps[i] > 0f) {
+                                drawStrokeArc(item.color, startAngle, sweeps[i] * p, center, ring.radius, width, StrokeCap.Round)
+                            }
                         }
                     }
                 },
             contentAlignment = Alignment.Center,
         ) {
-            PolarCenterContent(holeRadius, centerContent)
+            PolarCenterContent({ geometryFor(it).holeRadius }, centerContent)
 
             val selectedIndex = visible.indexOfFirst { it.key == selection.selectedKey }
-            if (showTooltip && selectedIndex >= 0 && selectedIndex < rings.size) {
+            if (showTooltip && selectedIndex >= 0) {
                 val item = visible[selectedIndex]
-                val anchor = polarPoint(
-                    frame.center,
-                    rings[selectedIndex].radius,
-                    startAngle + sweeps[selectedIndex] / 2f,
-                )
                 ChartTooltip(
                     title = item.label,
                     entries = listOf(
@@ -204,7 +200,12 @@ fun RadialChart(
                             item.color,
                         ),
                     ),
-                    modifier = Modifier.polarTooltipPlacement(anchor, tooltipGapPx),
+                    modifier = Modifier.polarTooltipPlacement(tooltipGapPx) { chartSize ->
+                        val geometry = geometryFor(chartSize)
+                        geometry.rings.getOrNull(selectedIndex)?.let { ring ->
+                            polarPoint(geometry.frame.center, ring.radius, startAngle + sweeps[selectedIndex] / 2f)
+                        }
+                    },
                 )
             }
         }
@@ -214,6 +215,27 @@ fun RadialChart(
 /** One ring: [radius] is its center line, [thickness] its stroke width, both in pixels. */
 @Immutable
 internal data class RadialRing(val radius: Float, val thickness: Float)
+
+/** Where a chart of a given size draws its [rings], and the [holeRadius] left inside them. */
+internal class RadialGeometry(val frame: PolarFrame, val rings: List<RadialRing>, val holeRadius: Float)
+
+/**
+ * [RadialGeometry] of [count] rings in a chart of [size], kept [inset] from its edges. No rings ([count] 0)
+ * still lays out one, drawn as the empty chart's track. [innerRadiusFraction] of the outer radius stays free.
+ */
+internal fun radialGeometry(
+    size: Size,
+    count: Int,
+    inset: Float,
+    thickness: Float,
+    gap: Float,
+    innerRadiusFraction: Float,
+): RadialGeometry {
+    val frame = polarFrame(size.width, size.height, inset)
+    val minInner = frame.outerRadius * innerRadiusFraction.coerceIn(0f, 0.95f)
+    val rings = radialRings(maxOf(count, 1), frame.outerRadius, thickness, gap, minInner)
+    return RadialGeometry(frame, rings, rings.lastOrNull()?.let { it.radius - it.thickness / 2f } ?: minInner)
+}
 
 /**
  * Layout of [count] concentric rings, the first outermost, [gap] apart, inside [outerRadius]. Each is

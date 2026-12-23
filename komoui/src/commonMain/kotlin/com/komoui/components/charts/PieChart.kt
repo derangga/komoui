@@ -17,11 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.styles
 import kotlinx.coroutines.launch
@@ -111,11 +110,8 @@ fun PieChart(
     val tooltipGapPx = with(density) { 8.dp.toPx() }
     val emptyColor = MaterialTheme.styles.muted
 
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val frame = remember(canvasSize, expandPx) {
-        polarFrame(canvasSize.width.toFloat(), canvasSize.height.toFloat(), expandPx)
-    }
-    val innerRadius = frame.outerRadius * innerRadiusFraction.coerceIn(0f, 0.95f)
+    // The size is only read while drawing, laying out and handling taps, so a resize never recomposes.
+    val holeFraction = innerRadiusFraction.coerceIn(0f, 0.95f)
 
     val toggle: (String) -> Unit = { key ->
         // Hiding the selected item clears the selection, so showing it again doesn't bring the tooltip back.
@@ -135,15 +131,19 @@ fun PieChart(
         Box(
             modifier = Modifier
                 .size(chartHeight)
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(visible, arcs, frame, innerRadius, animate) {
+                .pointerInput(visible, arcs, expandPx, holeFraction, animate) {
                     detectTapGestures { offset ->
+                        val frame = polarFrame(size.width.toFloat(), size.height.toFloat(), expandPx)
+                        val innerRadius = frame.outerRadius * holeFraction
                         val hit = pieSliceAt(offset, frame.center, frame.outerRadius + expandPx, innerRadius, arcs)
                         scope.launch { selection.tap(hit?.let { visible[it].key }, animate) }
                     }
                 }
+                .graphicsLayer()
                 .drawBehind {
+                    val frame = polarFrame(size.width, size.height, expandPx)
                     if (frame.isEmpty) return@drawBehind
+                    val innerRadius = frame.outerRadius * holeFraction
                     if (visible.isEmpty()) {
                         drawPolarArc(emptyColor, 0f, 360f, frame.center, innerRadius, frame.outerRadius)
                         return@drawBehind
@@ -159,19 +159,24 @@ fun PieChart(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            PolarCenterContent(innerRadius, centerContent)
+            if (holeFraction > 0f) {
+                PolarCenterContent({ polarFrame(it.width, it.height, expandPx).outerRadius * holeFraction }, centerContent)
+            }
 
             val selectedIndex = visible.indexOfFirst { it.key == selection.selectedKey }
-            if (showTooltip && selectedIndex >= 0 && !frame.isEmpty) {
+            if (showTooltip && selectedIndex >= 0) {
                 val slice = visible[selectedIndex]
                 val arc = arcs[selectedIndex]
-                val anchor = polarPoint(frame.center, frame.outerRadius + expandPx, arc.start + arc.sweep / 2f)
                 ChartTooltip(
                     title = slice.label,
                     entries = listOf(
                         TooltipEntry(formatPercent(slice.value / total), valueFormatter(slice.value), slice.color),
                     ),
-                    modifier = Modifier.polarTooltipPlacement(anchor, tooltipGapPx),
+                    modifier = Modifier.polarTooltipPlacement(tooltipGapPx) { chartSize ->
+                        val frame = polarFrame(chartSize.width, chartSize.height, expandPx)
+                        if (frame.isEmpty) null
+                        else polarPoint(frame.center, frame.outerRadius + expandPx, arc.start + arc.sweep / 2f)
+                    },
                 )
             }
         }

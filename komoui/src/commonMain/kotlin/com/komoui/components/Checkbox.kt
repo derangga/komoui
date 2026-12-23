@@ -2,8 +2,6 @@ package com.komoui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -19,19 +17,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.KomoStyles
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
+import com.komoui.utils.animatedBackground
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.komoToggleable
 
 /**
  * A Jetpack Compose Checkbox component for KomoUI.
  *
  * @param checked Whether this checkbox is checked.
- * @param onCheckedChange Callback to be invoked when the checkbox's checked state changes.
+ * @param onCheckedChange Callback to be invoked when the checkbox's checked state changes. When
+ *      `null` the checkbox is display only, with no click handling or minimum touch target, so a
+ *      clickable parent can own the interaction.
  * @param modifier The modifier to be applied to the checkbox.
  * @param enabled Controls the enabled state of the checkbox. When `false`, this checkbox will not
  *      be interactable.
@@ -67,48 +75,60 @@ fun Checkbox(
         )
     }
 
-    val backgroundColor by animateColorAsState(
-        targetValue = resolved.background,
+    // Color.Transparent is black at alpha 0, so fading to or from it flashes dark mid-way.
+    val backgroundColor = animateColorAsState(
+        targetValue = resolved.background.orClear(colors.checkedColor),
         animationSpec = tween(durationMillis = 100), label = "checkboxBackgroundColor"
     )
-    val borderColor by animateColorAsState(
+    val borderColor = animateColorAsState(
         targetValue = resolved.border,
         animationSpec = tween(durationMillis = 100), label = "checkboxBorderColor"
     )
     val checkmarkColor by animateColorAsState(
-        targetValue = resolved.checkmark,
+        targetValue = resolved.checkmark.orClear(colors.checkedCheckmarkColor),
         animationSpec = tween(durationMillis = 100), label = "checkboxCheckmarkColor"
     )
 
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val currentBorderColor = if (isPressed && enabled) {
-        MaterialTheme.styles.ring
-    } else borderColor
+    val isPressed = interactionSource.collectIsPressedAsState()
+    val ringColor = MaterialTheme.styles.ring
 
     Box(
         modifier = modifier
-            .komoToggleable(
-                value = checked,
-                onValueChange = { newChecked -> onCheckedChange?.invoke(newChecked) },
-                enabled = enabled,
-                role = Role.Checkbox,
-                shape = RoundedCornerShape(radius.sm),
-                interactionSource = interactionSource,
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier
+                        .komoToggleable(
+                            value = checked,
+                            onValueChange = onCheckedChange,
+                            enabled = enabled,
+                            role = Role.Checkbox,
+                            shape = RoundedCornerShape(radius.sm),
+                            interactionSource = interactionSource,
+                        )
+                        // Expands the touch target to 48.dp; the 24.dp visual stays (must follow min-size).
+                        .minimumInteractiveComponentSize()
+                } else {
+                    // Read-only state, merged into a clickable parent row if there is one.
+                    Modifier.semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(checked)
+                        if (!enabled) disabled()
+                    }
+                }
             )
-            // Expands the touch target to 48.dp; the 24.dp visual stays (must follow min-size).
-            .minimumInteractiveComponentSize()
             .size(24.dp)
             .clip(RoundedCornerShape(radius.sm))
-            .background(backgroundColor)
-            .border(1.dp, currentBorderColor, RoundedCornerShape(radius.sm)),
+            .animatedBackground(RectangleShape) { backgroundColor.value }
+            .animatedBorder(1.dp, RoundedCornerShape(radius.sm)) {
+                if (isPressed.value && enabled) ringColor else borderColor.value
+            },
         contentAlignment = Alignment.Center
     ) {
         if (checked) {
             Icon(
                 imageVector = KomoIcons.Check,
-                // Null: the toggleable(role = Role.Checkbox) box already announces checked state.
+                // Null: the box's semantics already announce checked state.
                 contentDescription = null,
                 tint = checkmarkColor,
                 modifier = Modifier.size(16.dp)
@@ -116,6 +136,9 @@ fun Checkbox(
         }
     }
 }
+
+private fun Color.orClear(other: Color): Color =
+    if (this == Color.Transparent) other.copy(alpha = 0f) else this
 
 private data class ResolvedCheckboxColors(
     val background: Color,

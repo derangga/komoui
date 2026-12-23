@@ -42,6 +42,23 @@ class DataTableTest {
     }
 
     @Test
+    fun pageItemsPastTheEndAreEmpty() {
+        val rows = (1..7).toList()
+        assertEquals(emptyList(), dataTablePageItems(rows, 3, 3))
+        // pageIndex * pageSize and offset + pageSize are past Int.MAX_VALUE.
+        assertEquals(emptyList(), dataTablePageItems(rows, Int.MAX_VALUE, Int.MAX_VALUE))
+        assertEquals(rows, dataTablePageItems(rows, 0, Int.MAX_VALUE))
+    }
+
+    @Test
+    fun pageItemsIgnoreLaterChanges() {
+        val rows = mutableListOf(1, 2, 3, 4)
+        val page = dataTablePageItems(rows, 0, 3)
+        rows.clear()
+        assertEquals(listOf(1, 2, 3), page)
+    }
+
+    @Test
     fun pageSizeChangeKeepsFirstRowVisible() {
         // Page 2 of size 10 starts at row 20; with size 5 that row is on page 4.
         assertEquals(4, pageIndexAfterPageSizeChange(2, 10, 5, 100))

@@ -18,6 +18,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
@@ -76,18 +77,19 @@ fun InputGroup(
     val styles = MaterialTheme.styles
     val addonColor = if (enabled) styles.mutedForeground else styles.mutedForeground.copy(alpha = 0.5f)
 
-    fun addon(content: @Composable RowScope.() -> Unit): @Composable () -> Unit = {
-        CompositionLocalProvider(
-            LocalInputGroupEnabled provides enabled,
-            LocalContentColor provides addonColor
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
+    // Built here, not by a local function, so the compiler remembers them and Input can skip the add-ons.
+    val leadingIcon: (@Composable () -> Unit)? =
+        if (leading != null) {
+            { Addon(enabled, addonColor, leading) }
+        } else {
+            null
         }
-    }
+    val trailingIcon: (@Composable () -> Unit)? =
+        if (trailing != null) {
+            { Addon(enabled, addonColor, trailing) }
+        } else {
+            null
+        }
 
     Input(
         value = value,
@@ -100,8 +102,8 @@ fun InputGroup(
         outputTransformation = outputTransformation,
         interactionSource = interactionSource,
         focusRequester = focusRequester,
-        leadingIcon = leading?.let { addon(it) },
-        trailingIcon = trailing?.let { addon(it) },
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
         supportingText = supportingText,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
@@ -109,6 +111,20 @@ fun InputGroup(
         variant = variant,
         textObfuscationMode = textObfuscationMode
     )
+}
+
+@Composable
+private fun Addon(enabled: Boolean, color: Color, content: @Composable RowScope.() -> Unit) {
+    CompositionLocalProvider(
+        LocalInputGroupEnabled provides enabled,
+        LocalContentColor provides color
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
+    }
 }
 
 /**

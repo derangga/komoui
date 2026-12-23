@@ -9,16 +9,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.request.ImageRequest
 import com.komoui.themes.KomoStyles
 import com.komoui.themes.styles
 
@@ -28,8 +37,8 @@ import com.komoui.themes.styles
  * @param model Either an [coil3.request.ImageRequest] or the [coil3.request.ImageRequest.data] value.
  * @param modifier Optional [Modifier] for this Avatar.
  * @param size The target size of the Avatar. Defaults to 40.dp.
- *   on [fallbackText], [loadingContent], and [errorContent].
  * @param contentDescription Text used by accessibility services to describe what this image
+ *   represents. When [model] is null it is announced instead of [fallbackText].
  * @param fallbackText Text to display if the [model] is not provided or fails to load,
  *   and no specific [errorContent] is provided. This text is often
  *   initials or a placeholder character.
@@ -63,50 +72,61 @@ fun Avatar(
         contentAlignment = Alignment.Center
     ) {
         if (model == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(styles.muted),
-                contentAlignment = Alignment.Center
-            ) {
+            // Replaces the initials' semantics, so only the description is announced.
+            val description = if (contentDescription != null) {
+                Modifier.clearAndSetSemantics {
+                    this.contentDescription = contentDescription
+                    role = Role.Image
+                }
+            } else {
+                Modifier
+            }
+            AvatarFallback(description, styles) {
                 AvatarFallbackText(fallbackText, size, styles)
             }
         } else {
-            SubcomposeAsyncImage(
+            // Keyed on an ImageRequest's data: a request rebuilt on each composition does not reload,
+            // so it would never report success again.
+            val loadState = remember(if (model is ImageRequest) model.data else model) {
+                mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+            }
+            AsyncImage(
                 model = model,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = contentScale,
                 contentDescription = contentDescription,
-                loading = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(styles.muted),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (loadingContent != null) {
-                            loadingContent()
-                        } else {
-                            AvatarFallbackText(fallbackText, size, styles)
-                        }
-                    }
-                },
-                error = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(styles.muted),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (errorContent != null) {
-                            errorContent()
-                        } else {
-                            AvatarFallbackText(fallbackText, size, styles)
-                        }
+                modifier = Modifier.fillMaxSize(),
+                onState = { loadState.value = it },
+                contentScale = contentScale
+            )
+            val state = loadState.value
+            if (state !is AsyncImagePainter.State.Success) {
+                AvatarFallback(
+                    // A cached image succeeds during layout, after this was composed; skip that frame's draw.
+                    modifier = Modifier.drawWithContent {
+                        if (loadState.value !is AsyncImagePainter.State.Success) drawContent()
+                    },
+                    styles = styles
+                ) {
+                    val custom = if (state is AsyncImagePainter.State.Error) errorContent else loadingContent
+                    if (custom != null) {
+                        custom()
+                    } else {
+                        AvatarFallbackText(fallbackText, size, styles)
                     }
                 }
-            )
+            }
         }
+    }
+}
+
+@Composable
+private fun AvatarFallback(modifier: Modifier, styles: KomoStyles, content: @Composable () -> Unit) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(styles.muted),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }
 

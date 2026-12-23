@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -131,8 +132,15 @@ internal class SidebarSlots {
     // a stale captured lambda.
     var sidebar: (@Composable () -> Unit)? by mutableStateOf(null)
     var inset: (@Composable () -> Unit)? by mutableStateOf(null)
-    /** Modifier registered by [SidebarRail]; non-null opts the shell into rendering an outer-edge rail. */
-    var railModifier: Modifier? by mutableStateOf(null)
+    /** One entry per composed [SidebarRail], so a rail that leaves removes only its own. */
+    val rails = mutableStateListOf<RailRegistration>()
+
+    /** Non-null opts the shell into rendering an outer-edge rail; the newest [SidebarRail] wins. */
+    val railModifier: Modifier? get() = rails.lastOrNull()?.modifier
+}
+
+internal class RailRegistration {
+    var modifier: Modifier by mutableStateOf(Modifier)
 }
 
 internal val LocalSidebarSlots = compositionLocalOf<SidebarSlots?> { null }

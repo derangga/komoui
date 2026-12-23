@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -73,9 +74,12 @@ internal class SyncedTextFieldState(
         onValueChange(text)
     }
 
+    // state.text is invalidated by cursor and selection changes too.
+    private val text by derivedStateOf { state.text.toString() }
+
     /** Reads everything that must recompose the caller of [sync]. */
     fun observe() {
-        state.text
+        text
         resyncRequests
     }
 

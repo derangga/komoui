@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,12 +117,8 @@ private fun <T> TimeColumn(
 ) {
     val themeColors = MaterialTheme.styles
     val radius = MaterialTheme.radius
-    val state = rememberLazyListState()
-    // Scroll the selection into view once on open. Later taps are already on screen.
-    LaunchedEffect(Unit) {
-        val index = values.indexOf(selected)
-        if (index > 0) state.scrollToItem(index)
-    }
+    // Open with the selection in view. Later taps are already on screen.
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = initialListIndex(values, selected))
     LazyColumn(
         state = state,
         modifier = Modifier.width(56.dp).height(200.dp),

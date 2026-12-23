@@ -116,6 +116,32 @@ class CalendarTest {
         assertEquals(42, calendarCellCount(0, 36))
     }
 
+    @Test
+    fun gridDatesPadWholeWeeksWithNeighbouringMonths() {
+        // Mar 2024 starts on a Friday and needs six rows.
+        val dates = calendarGridDates(YearMonth(2024, Month.MARCH))
+        assertEquals(42, dates.size)
+        assertEquals(d(2024, 2, 25), dates.first())
+        assertEquals(d(2024, 3, 1), dates[5])
+        assertEquals(d(2024, 4, 6), dates.last())
+    }
+
+    @Test
+    fun gridDatesCrossYearBoundaries() {
+        // Jan 2023 starts on a Sunday; Dec 2024 ends mid-week and pads into 2025.
+        assertEquals(d(2023, 1, 1), calendarGridDates(YearMonth(2023, Month.JANUARY)).first())
+        assertEquals(d(2025, 1, 4), calendarGridDates(YearMonth(2024, Month.DECEMBER)).last())
+    }
+
+    // --- picker lists ---
+
+    @Test
+    fun pickerOpensAtSelectionOrTop() {
+        assertEquals(2, initialListIndex(listOf(10, 20, 30), 30))
+        assertEquals(0, initialListIndex(listOf(10, 20, 30), 10))
+        assertEquals(0, initialListIndex(listOf(10, 20, 30), 99))
+    }
+
     // --- date selection bounds ---
 
     @Test

@@ -41,16 +41,17 @@ internal fun columnCountOf(series: List<ChartSeries>): Int = series.firstOrNull(
  * Stack of category [column]: segments in series order. Positive values stack up from zero and negative
  * values stack down from zero, each on its own running total, so mixed signs never cancel out. A series
  * without a point there, or with a zero / non-finite value, gets a zero-length segment (or none when
- * missing) that is never [StackSegment.outer].
+ * missing) that is never [StackSegment.outer]. [values] (see [seriesValues]) replaces the data's y values.
  */
-internal fun stackedSegments(series: List<ChartSeries>, column: Int): StackedColumn {
+internal fun stackedSegments(series: List<ChartSeries>, column: Int, values: List<FloatArray>? = null): StackedColumn {
     var pos = 0f
     var neg = 0f
     var lastPos = -1
     var lastNeg = -1
     val segments = ArrayList<StackSegment>(series.size)
     series.forEachIndexed { si, s ->
-        val y = s.points.getOrNull(column)?.y ?: return@forEachIndexed
+        val y = (if (values == null) s.points.getOrNull(column)?.y else values[si].getOrNull(column))
+            ?: return@forEachIndexed
         when {
             !y.isFinite() || y == 0f -> segments.add(StackSegment(si, pos, pos, false))
             y > 0f -> {
@@ -131,6 +132,7 @@ internal class BarSpec(
  * Grouped: one bar per series that has a point in [column], side by side in series order, from the
  * zero baseline to the value, all rounded at their [BarSpec.end]. [stacked]: one segment per series on the
  * full bar thickness, see [stackedSegments]; only the outermost segment of each sign is rounded.
+ * [values] (see [seriesValues]) replaces the data's y values.
  */
 internal fun barSpecsForSlot(
     series: List<ChartSeries>,
@@ -139,12 +141,13 @@ internal fun barSpecsForSlot(
     slotStart: Float,
     slotSize: Float,
     widthFraction: Float,
+    values: List<FloatArray>? = null,
     valueToPx: (Float) -> Float,
 ): List<BarSpec> {
     val groupSize = slotSize * widthFraction
     val groupStart = slotStart + (slotSize - groupSize) / 2f
     if (stacked) {
-        return stackedSegments(series, column).segments.map { seg ->
+        return stackedSegments(series, column, values).segments.map { seg ->
             BarSpec(
                 seriesIndex = seg.seriesIndex,
                 cross = groupStart,
@@ -160,7 +163,8 @@ internal fun barSpecsForSlot(
     val barSize = groupSize / series.size
     val baseline = valueToPx(0f)
     return series.mapIndexedNotNull { si, s ->
-        val value = s.points.getOrNull(column)?.y ?: return@mapIndexedNotNull null
+        val value = (if (values == null) s.points.getOrNull(column)?.y else values[si].getOrNull(column))
+            ?: return@mapIndexedNotNull null
         BarSpec(
             seriesIndex = si,
             cross = groupStart + si * barSize + barSize * GROUPED_BAR_PADDING,
@@ -202,7 +206,8 @@ internal class PlacedLabel(val layout: TextLayoutResult, val left: Float, val to
  * Plot geometry of the horizontal bar layout, the transpose of [ChartPlotGeometry]: categories are rows
  * (top to bottom), values run left to right. Rebuilt like [ChartPlotGeometry].
  *
- * @property series The displayed series (interpolated while a data morph runs).
+ * @property series The chart's data: structure and colors.
+ * @property values The y values to draw, see [ChartPlotGeometry.values].
  */
 @Immutable
 internal class HorizontalPlotGeometry(
@@ -212,6 +217,7 @@ internal class HorizontalPlotGeometry(
     val rowCount: Int,
     val slotHeight: Float,
     val series: List<ChartSeries>,
+    val values: List<FloatArray>,
 ) {
     /** Canvas x of [value] on the plot's domain (not clamped to the plot). */
     fun xFor(value: Float): Float = plotRect.left + ((value - domain.start) / span) * plotRect.width
@@ -235,9 +241,10 @@ internal fun horizontalGeometryOrNull(
     domain: ClosedFloatingPointRange<Float>,
     rowCount: Int,
     series: List<ChartSeries>,
+    values: List<FloatArray> = seriesValues(series),
 ): HorizontalPlotGeometry? {
     val span = domain.endInclusive - domain.start
     if (rowCount <= 0 || series.isEmpty() || span <= 0f) return null
     val plotRect = horizontalPlotRect(size, insets, right)
-    return HorizontalPlotGeometry(plotRect, domain, span, rowCount, plotRect.height / rowCount, series)
+    return HorizontalPlotGeometry(plotRect, domain, span, rowCount, plotRect.height / rowCount, series, values)
 }

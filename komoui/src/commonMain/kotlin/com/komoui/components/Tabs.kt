@@ -30,7 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBackground
 import com.komoui.utils.komoSelectable
 
 private const val TAB_ANIMATION_MS = 200
@@ -187,9 +188,10 @@ private fun TabsTriggerImpl(
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
     // Inside TabsList the sliding indicator draws the selected background, so the trigger stays clear.
-    val backgroundColor by animateColorAsState(
+    val backgroundColor = animateColorAsState(
         targetValue = when {
-            !drawSelectedBackground -> Color.Transparent
+            // Alpha 0 of the selected color, so switching to it does not flash dark mid-way.
+            !drawSelectedBackground -> styles.background.copy(alpha = 0f)
             isSelected -> styles.background
             else -> styles.muted
         },
@@ -209,7 +211,7 @@ private fun TabsTriggerImpl(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(radius.sm))
-            .background(backgroundColor)
+            .animatedBackground(RectangleShape) { backgroundColor.value }
             .komoSelectable(
                 selected = isSelected,
                 onClick = onClick,

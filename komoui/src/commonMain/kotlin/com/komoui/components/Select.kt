@@ -40,7 +40,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -53,6 +53,7 @@ import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.styles
 import com.komoui.themes.komoTypography
 import com.komoui.utils.KomoIcons
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
@@ -98,7 +99,7 @@ fun <T> Select(
     val isFocused = interactionSource.collectIsFocusVisible()
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val currentBorderColor by animateColorAsState(
+    val currentBorderColor = animateColorAsState(
         targetValue = when {
             isError -> colors.errorBorder
             enabled && (isFocused || isPressed || expanded) -> colors.focusedBorder
@@ -120,10 +121,8 @@ fun <T> Select(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(KomoFieldDefaults.Height)
-                .onGloballyPositioned { coordinates ->
-                    inputWidthPx = coordinates.size.width
-                }
-                .border(1.dp, currentBorderColor, RoundedCornerShape(radius.md))
+                .onSizeChanged { inputWidthPx = it.width }
+                .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
                 .clip(RoundedCornerShape(radius.md))
                 .komoClickable(
                     onClick = { expanded = !expanded },

@@ -62,7 +62,8 @@ enum class BarOrientation {
  *
  * When [scrollable] is true (vertical only) the plot area scrolls horizontally and each
  * x-category is given at least [minColumnWidth] of space. The y-axis labels
- * stay pinned on the left. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
+ * stay pinned on the left. The content is capped at 262,000 px (Compose's layout limit), so with thousands of
+ * categories columns get narrower than [minColumnWidth]. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
  * (a plain drag scrolls).
  *
  * [scrollState] is used only when [scrollable] is true, the content is wider than the viewport and the
@@ -168,7 +169,7 @@ private fun VerticalBarPlot(
     val labelStyle = chartLabelStyle()
     val labelColor = MaterialTheme.styles.mutedForeground
     val dimColor = MaterialTheme.styles.background.copy(alpha = BAR_DIM_ALPHA)
-    // Remembered: ChartScaffold recomposes per scrub frame, a fresh lambda would rebuild the overlay cache each time.
+    // Remembered: a fresh lambda would rebuild the overlay cache.
     val overlay = remember(dimColor) { barHighlightOverlay(dimColor) }
 
     // One label line plus the 4px gap above the bar, so the tallest bar's label stays on canvas.
@@ -211,13 +212,13 @@ private fun VerticalBarPlot(
         val labels = ArrayList<PlacedLabel>()
         for (col in 0 until geo.columnCount) {
             val specs = barSpecsForSlot(
-                geo.series, col, stacked, plotRect.left + geo.slotWidth * col, geo.slotWidth, barWidthFraction,
+                geo.series, col, stacked, plotRect.left + geo.slotWidth * col, geo.slotWidth, barWidthFraction, geo.values,
             ) { geo.yFor(it) }
             bars.addAll(specs)
             if (valueLabels == null) continue
             if (stacked) {
                 val label = valueLabels.firstOrNull()?.getOrNull(col) ?: continue
-                val top = geo.yFor(stackedSegments(geo.series, col).positiveTotal) - label.size.height - VALUE_LABEL_GAP_PX
+                val top = geo.yFor(stackedSegments(geo.series, col, geo.values).positiveTotal) - label.size.height - VALUE_LABEL_GAP_PX
                 labels.add(PlacedLabel(label, plotRect.left + geo.slotWidth * (col + 0.5f) - label.size.width / 2f, top))
             } else {
                 for (spec in specs) {
@@ -247,19 +248,23 @@ private fun VerticalBarPlot(
                     val radii = if (bar.roundEnd) {
                         barCornerRadii(bar.positive, cornerPx, bar.thickness, bottom - top)
                     } else BarCornerRadii(0f, 0f)
-                    val topCorner = CornerRadius(radii.top)
-                    val bottomCorner = CornerRadius(radii.bottom)
-                    barPath.reset()
-                    barPath.addRoundRect(
-                        RoundRect(
-                            rect = Rect(bar.cross, top, bar.cross + bar.thickness, bottom),
-                            topLeft = topCorner,
-                            topRight = topCorner,
-                            bottomRight = bottomCorner,
-                            bottomLeft = bottomCorner,
+                    if (radii.top == 0f && radii.bottom == 0f) {
+                        drawRect(bar.color, Offset(bar.cross, top), Size(bar.thickness, bottom - top))
+                    } else {
+                        val topCorner = CornerRadius(radii.top)
+                        val bottomCorner = CornerRadius(radii.bottom)
+                        barPath.reset()
+                        barPath.addRoundRect(
+                            RoundRect(
+                                rect = Rect(bar.cross, top, bar.cross + bar.thickness, bottom),
+                                topLeft = topCorner,
+                                topRight = topCorner,
+                                bottomRight = bottomCorner,
+                                bottomLeft = bottomCorner,
+                            )
                         )
-                    )
-                    drawPath(barPath, bar.color)
+                        drawPath(barPath, bar.color)
+                    }
                 }
             }
             if (growth >= 1f) {

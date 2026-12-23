@@ -25,7 +25,7 @@ actual fun LocalDateTime.format(format: String): String {
 actual fun LocalDate.format(format: String): String {
     val dateComponents = NSDateComponents().also {
         it.year = year.toLong()
-        it.month = month.ordinal.toLong()
+        it.month = (month.ordinal + 1).toLong()
         it.day = day.toLong()
     }
 

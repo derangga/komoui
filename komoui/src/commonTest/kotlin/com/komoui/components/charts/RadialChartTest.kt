@@ -1,6 +1,7 @@
 package com.komoui.components.charts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,6 +38,26 @@ class RadialChartTest {
         assertEquals(emptyList(), radialRings(0, 100f, 10f, 5f))
         assertEquals(emptyList(), radialRings(2, 0f, 10f, 5f))
         assertEquals(emptyList(), radialRings(2, 100f, 10f, 5f, innerRadius = 100f))
+    }
+
+    // radialGeometry
+
+    @Test
+    fun geometryFollowsTheChartSize() {
+        val g = radialGeometry(Size(204f, 204f), count = 2, inset = 2f, thickness = 10f, gap = 5f, innerRadiusFraction = 0.3f)
+        assertEquals(Offset(102f, 102f), g.frame.center)
+        assertEquals(listOf(95f, 80f), g.rings.map { it.radius })
+        assertEquals(75f, g.holeRadius)
+    }
+
+    @Test
+    fun geometryKeepsOneTrackWithoutItemsAndNoneWithoutRoom() {
+        val empty = radialGeometry(Size(200f, 200f), count = 0, inset = 0f, thickness = 10f, gap = 5f, innerRadiusFraction = 0f)
+        assertEquals(1, empty.rings.size)
+
+        val noRoom = radialGeometry(Size.Zero, count = 2, inset = 2f, thickness = 10f, gap = 5f, innerRadiusFraction = 0.3f)
+        assertEquals(emptyList(), noRoom.rings)
+        assertEquals(0f, noRoom.holeRadius)
     }
 
     // max, fractions and sweeps

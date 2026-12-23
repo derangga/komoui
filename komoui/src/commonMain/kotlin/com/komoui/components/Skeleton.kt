@@ -6,22 +6,17 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawOutline
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 
@@ -45,36 +40,32 @@ fun Skeleton(
     animationDurationMillis: Int = 1500,
     gradientWidthRatio: Float = 0.5f
 ) {
-    var size by remember { mutableStateOf(IntSize.Zero) }
-
     val transition = rememberInfiniteTransition(label = "shimmerTransition")
-    val xShimmerTranslate by transition.animateFloat(
-        initialValue = -size.width.toFloat() * (1f + gradientWidthRatio),
-        targetValue = size.width.toFloat() * (1f + gradientWidthRatio),
+    val fraction = transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = animationDurationMillis, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ), label = "xShimmerTranslate"
     )
 
-    val gradientColors = listOf(
-        baseColor,
-        shimmerColor,
-        baseColor
-    )
-
-    val brush = Brush.linearGradient(
-        colors = gradientColors,
-        // The start and end X coordinates of the gradient, translated by xShimmerTranslate
-        start = Offset(xShimmerTranslate, 0f),
-        end = Offset(xShimmerTranslate + size.width * gradientWidthRatio, size.height.toFloat())
-    )
-
     Box(
-        modifier = modifier
-            .onGloballyPositioned {
-                size = it.size
+        modifier = modifier.drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val travel = size.width * (1f + gradientWidthRatio)
+            val gradientColors = listOf(baseColor, shimmerColor, baseColor)
+            onDrawBehind {
+                val x = fraction.value * travel
+                drawOutline(
+                    outline,
+                    Brush.linearGradient(
+                        colors = gradientColors,
+                        start = Offset(x, 0f),
+                        end = Offset(x + size.width * gradientWidthRatio, size.height)
+                    )
+                )
             }
-            .background(brush, shape)
+        }
     )
 }

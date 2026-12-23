@@ -1,7 +1,6 @@
 package com.komoui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,16 +20,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateDpAsState
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBackground
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /**
  * Orientation for the Carousel component.
@@ -96,7 +101,12 @@ fun Carousel(
             delay(autoScrollDelayMillis)
             if (!pagerState.isScrollInProgress) {
                 val nextPage = (pagerState.currentPage + 1) % itemCount
-                pagerState.animateScrollToPage(nextPage)
+                try {
+                    pagerState.animateScrollToPage(nextPage)
+                } catch (e: CancellationException) {
+                    // A user drag cancels only the scroll; rethrow if the effect itself was cancelled.
+                    currentCoroutineContext().ensureActive()
+                }
             }
         }
     }
@@ -144,10 +154,10 @@ internal fun CarouselIndicator(state: PagerState, size: Int, style: IndicatorSty
     ) {
         repeat(size) {
             val isActive = state.currentPage == it
-            val dimens by animateDpAsState(
+            val dimens = animateDpAsState(
                 targetValue = if (isActive) style.activeSize else style.inactiveSize
             )
-            val color by animateColorAsState(
+            val color = animateColorAsState(
                 targetValue = if (isActive) style.activeColor else style.inactiveColor
             )
             Box(
@@ -158,11 +168,12 @@ internal fun CarouselIndicator(state: PagerState, size: Int, style: IndicatorSty
             ) {
                 Spacer(
                     modifier = Modifier
-                        .size(dimens)
-                        .background(
-                            color = color,
-                            shape = style.shape
-                        )
+                        .layout { measurable, constraints ->
+                            val side = dimens.value.roundToPx()
+                            val placeable = measurable.measure(constraints.constrain(Constraints.fixed(side, side)))
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        }
+                        .animatedBackground(style.shape) { color.value }
                 )
             }
         }

@@ -12,7 +12,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.max
 
-/** Horizontal placement of an anchored popup relative to its trigger. */
+/**
+ * Horizontal placement of an anchored popup relative to its trigger. [Start] lines up the leading
+ * edges: left in left-to-right layouts, right in right-to-left.
+ */
 enum class PopupAlignment { Start, Center }
 
 /**
@@ -36,7 +39,11 @@ class AnchoredPopupPositionProvider(
         popupContentSize: IntSize,
     ): IntOffset {
         val rawX = when (alignment) {
-            PopupAlignment.Start -> anchorBounds.left
+            PopupAlignment.Start -> if (layoutDirection == LayoutDirection.Rtl) {
+                anchorBounds.right - popupContentSize.width
+            } else {
+                anchorBounds.left
+            }
             PopupAlignment.Center -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
         }
         val x = rawX.coerceIn(0, max(0, windowSize.width - popupContentSize.width))

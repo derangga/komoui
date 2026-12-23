@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -255,7 +256,7 @@ private fun InputOTPSlot(
 @Composable
 private fun BlinkingCaret(color: Color) {
     val transition = rememberInfiniteTransition(label = "otpCaret")
-    val alpha by transition.animateFloat(
+    val alpha = transition.animateFloat(
         initialValue = 1f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -268,7 +269,7 @@ private fun BlinkingCaret(color: Color) {
         modifier = Modifier
             .width(1.dp)
             .height(16.dp)
-            .alpha(alpha)
+            .graphicsLayer { this.alpha = alpha.value }
             .background(color)
     )
 }

@@ -2,8 +2,6 @@ package com.komoui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -49,6 +47,8 @@ import com.komoui.themes.radius
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBackground
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.keyboardActionHandler
 import com.komoui.utils.rememberSyncedTextFieldState
 
@@ -117,7 +117,7 @@ fun Input(
     val currentInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused by currentInteractionSource.collectIsFocusedAsState()
 
-    val borderColor by animateColorAsState(
+    val borderColor = animateColorAsState(
         targetValue = when {
             isError -> colors.border.error
             isFocused -> colors.border.focus
@@ -126,7 +126,7 @@ fun Input(
         animationSpec = tween(durationMillis = 150), label = "borderColor"
     )
 
-    val backgroundColor by animateColorAsState(
+    val backgroundColor = animateColorAsState(
         targetValue = if (enabled) colors.background else colors.disableBackground,
         animationSpec = tween(durationMillis = 150), label = "backgroundColor"
     )
@@ -139,13 +139,13 @@ fun Input(
     val placeholderColor = colors.placeholder
     val borderStyle = when (variant) {
         InputVariant.Outlined -> Modifier
-            .background(backgroundColor, RoundedCornerShape(radius.md))
-            .border(1.dp, borderColor, RoundedCornerShape(radius.md))
+            .animatedBackground(RoundedCornerShape(radius.md)) { backgroundColor.value }
+            .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { borderColor.value }
         InputVariant.Underlined -> Modifier.drawBehind {
             val strokeWidth = 1.dp.toPx()
             val y = size.height - strokeWidth / 2
             drawLine(
-                color = borderColor,
+                color = borderColor.value,
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
                 strokeWidth = strokeWidth

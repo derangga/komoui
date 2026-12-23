@@ -32,15 +32,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.komoui.components.Button
@@ -85,7 +90,6 @@ private fun SidebarShell(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = LocalSidebarState.current
-    val slots = LocalSidebarSlots.current!!
 
     if (state.isMobile) {
         Column(
@@ -96,9 +100,6 @@ private fun SidebarShell(
         )
         return
     }
-
-    // Reset per-shell flags (rail) so this composition's `SidebarRail()` calls take effect.
-    slots.railModifier = null
 
     val desktopShell: @Composable () -> Unit = {
         when (state.variant) {
@@ -145,7 +146,7 @@ private fun DesktopStandardSidebar(
     val styles = MaterialTheme.styles
 
     val targetWidth = if (state.isCollapsedIcon) state.widthIcon else state.width
-    val animatedWidth by animateDpAsState(
+    val animatedWidth = animateDpAsState(
         targetValue = targetWidth,
         animationSpec = state.animationSpec,
         label = "sidebar-width",
@@ -154,7 +155,7 @@ private fun DesktopStandardSidebar(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(animatedWidth)
+            .animatedWidth(animatedWidth)
             .background(styles.sidebar),
     ) {
         Column(
@@ -166,7 +167,6 @@ private fun DesktopStandardSidebar(
             horizontalAlignment = if (state.isCollapsedIcon) Alignment.CenterHorizontally else Alignment.Start,
             content = content,
         )
-        // After `content()` composes, slots.railModifier reflects whether the user called SidebarRail().
         slots.railModifier?.let { RailOverlay(side = state.side, modifier = it) }
     }
 }
@@ -184,7 +184,7 @@ private fun DesktopFloatingSidebar(
     // calc(width-icon + 1rem + 2px).
     val floatingIconExtraWidth = 16.dp + 2.dp
     val targetWidth = if (state.isCollapsedIcon) state.widthIcon + floatingIconExtraWidth else state.width
-    val animatedWidth by animateDpAsState(
+    val animatedWidth = animateDpAsState(
         targetValue = targetWidth,
         animationSpec = state.animationSpec,
         label = "sidebar-floating-width",
@@ -195,7 +195,7 @@ private fun DesktopFloatingSidebar(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(animatedWidth)
+            .animatedWidth(animatedWidth)
             .background(MaterialTheme.styles.background)
             // Floating variant: the system bars sit outside the floating card.
             .windowInsetsPadding(WindowInsets.systemBars)
@@ -217,6 +217,13 @@ private fun DesktopFloatingSidebar(
         )
         slots.railModifier?.let { RailOverlay(side = state.side, modifier = it) }
     }
+}
+
+/** [width] applied while measuring, so an animating width does not recompose the shell. */
+private fun Modifier.animatedWidth(width: State<Dp>): Modifier = layout { measurable, constraints ->
+    val px = width.value.roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
+    val placeable = measurable.measure(constraints.copy(minWidth = px, maxWidth = px))
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
 @Composable
@@ -372,7 +379,12 @@ fun SidebarRail(modifier: Modifier = Modifier) {
     val state = LocalSidebarState.current
     if (state.isMobile) return
     if (state.collapsible == SidebarCollapsible.Offcanvas) return
-    slots.railModifier = modifier
+    val rail = remember { RailRegistration() }
+    SideEffect { rail.modifier = modifier }
+    DisposableEffect(slots) {
+        slots.rails.add(rail)
+        onDispose { slots.rails.remove(rail) }
+    }
 }
 
 // ---------------------------------------------------------------------------

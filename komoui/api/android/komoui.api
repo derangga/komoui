@@ -328,12 +328,6 @@ public final class com/komoui/components/ComposableSingletons$InputOTPKt {
 	public final fun getLambda$1578513064$KomoUI_komoui ()Lkotlin/jvm/functions/Function2;
 }
 
-public final class com/komoui/components/ComposableSingletons$SpinnerKt {
-	public static final field INSTANCE Lcom/komoui/components/ComposableSingletons$SpinnerKt;
-	public fun <init> ()V
-	public final fun getLambda$507063836$KomoUI_komoui ()Lkotlin/jvm/functions/Function2;
-}
-
 public final class com/komoui/components/ComposableSingletons$TableKt {
 	public static final field INSTANCE Lcom/komoui/components/ComposableSingletons$TableKt;
 	public fun <init> ()V

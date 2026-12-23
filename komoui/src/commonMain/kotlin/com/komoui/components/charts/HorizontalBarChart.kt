@@ -8,10 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
@@ -26,19 +23,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.styles
 import kotlin.math.max
@@ -107,28 +100,39 @@ internal fun HorizontalBarPlot(
             }
         } else emptyList()
     }
+    val showTicks = axisOptions.showY
+    // Outside the draw cache, so a resize doesn't measure them again.
+    val tickLabels = remember(ticks, showTicks, tickFormatter, textMeasurer, labelStyle, density) {
+        if (showTicks) ticks.map { textMeasurer.measure(tickFormatter(it), labelStyle) } else emptyList()
+    }
     val valueLabels = remember(series, showValueLabels, stacked, valueFormatter, textMeasurer, labelStyle) {
         if (showValueLabels) measureValueLabels(series, stacked, valueFormatter, textMeasurer, labelStyle) else null
     }
 
     // A negative grouped bar reaching the domain start puts its value label left of the plot, so reserve room
     // for the widest one between the category labels and the plot. Stacked totals sit past the positive end.
-    val negativeLabelPx = if (valueLabels != null && !stacked) {
-        val widest = series.indices.maxOfOrNull { si ->
-            series[si].points.indices.maxOfOrNull { i ->
-                if (series[si].points[i].y < 0f) valueLabels.getOrNull(si)?.getOrNull(i)?.size?.width ?: 0 else 0
+    val negativeLabelPx = remember(series, valueLabels, stacked) {
+        if (valueLabels != null && !stacked) {
+            val widest = series.indices.maxOfOrNull { si ->
+                series[si].points.indices.maxOfOrNull { i ->
+                    if (series[si].points[i].y < 0f) valueLabels.getOrNull(si)?.getOrNull(i)?.size?.width ?: 0 else 0
+                } ?: 0
             } ?: 0
-        } ?: 0
-        if (widest > 0) widest + VALUE_LABEL_GAP_PX else 0f
-    } else 0f
-    val leftPx = (categoryLabels.maxOfOrNull { it.size.width }
-        ?.let { it + with(density) { CategoryLabelGap.toPx() } } ?: 0f) + negativeLabelPx
+            if (widest > 0) widest + VALUE_LABEL_GAP_PX else 0f
+        } else 0f
+    }
+    val leftPx = remember(categoryLabels, negativeLabelPx, density) {
+        (categoryLabels.maxOfOrNull { it.size.width }
+            ?.let { it + with(density) { CategoryLabelGap.toPx() } } ?: 0f) + negativeLabelPx
+    }
     val topPx = with(density) { ChartBaseTopInset.toPx() }
     val bottomPx = with(density) { (if (axisOptions.showY) AxisInsetsDp().bottom else 0.dp).toPx() }
     // Room right of the plot for the longest value label (it sits past the bar end) and the last tick label's half width.
-    val rightPx = with(density) {
-        val labelWidth = valueLabels?.maxOfOrNull { l -> l.maxOfOrNull { it.size.width } ?: 0 } ?: 0
-        max(16.dp.toPx(), if (labelWidth > 0) labelWidth + VALUE_LABEL_GAP_PX else 0f)
+    val rightPx = remember(valueLabels, density) {
+        with(density) {
+            val labelWidth = valueLabels?.maxOfOrNull { l -> l.maxOfOrNull { it.size.width } ?: 0 } ?: 0
+            max(16.dp.toPx(), if (labelWidth > 0) labelWidth + VALUE_LABEL_GAP_PX else 0f)
+        }
     }
     val plotInsets = PlotInsets(leftPx, topPx, bottomPx)
 
@@ -137,7 +141,6 @@ internal fun HorizontalBarPlot(
     val transition = animation.transition
 
     val scrub = rememberChartScrubState()
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     SideEffect {
         val idx = scrub.index
         if (idx != null && (!showTooltip || idx >= rowCount)) scrub.index = null
@@ -146,16 +149,15 @@ internal fun HorizontalBarPlot(
 
     val showValueGrid = axisOptions.showHorizontalGrid
     val showCategoryGrid = axisOptions.showVerticalGrid
-    val showTicks = axisOptions.showY
 
     // Rows are picked along y; scrolls = true so only a long press scrubs and a vertical drag stays with the parent.
     val gestureMod = if (showTooltip && rowCount > 0) {
         Modifier.chartGestures(
             columnCount = rowCount,
-            plotLeft = topPx,
-            plotWidth = canvasSize.height - topPx - bottomPx,
             scrolls = true,
             vertical = true,
+            plotStart = topPx,
+            plotEndInset = bottomPx,
             selected = { scrub.index },
         ) { idx -> scrub.index = idx }
     } else Modifier
@@ -165,7 +167,6 @@ internal fun HorizontalBarPlot(
             .fillMaxWidth()
             .height(chartHeight)
             .semantics(mergeDescendants = true) { contentDescription = a11yLabel }
-            .onSizeChanged { canvasSize = it }
             .then(gestureMod),
     ) {
         // Static layer: grid, tick labels, category labels.
@@ -177,15 +178,12 @@ internal fun HorizontalBarPlot(
                     canvasWidth = size.width,
                     domain = domain,
                     ticks = ticks,
-                    tickFormatter = tickFormatter,
+                    tickLabels = tickLabels,
                     categoryLabels = categoryLabels,
                     categoryRightInset = negativeLabelPx,
                     rowCount = rowCount,
-                    showTicks = showTicks,
                     showValueGrid = showValueGrid,
                     showCategoryGrid = showCategoryGrid,
-                    textMeasurer = textMeasurer,
-                    labelStyle = labelStyle,
                     gridColor = gridColor,
                     labelColor = labelColor,
                 )
@@ -196,7 +194,7 @@ internal fun HorizontalBarPlot(
         // Series layer: geometry in the cache block (reads the morph value), only draw calls per frame.
         Spacer(
             modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-                val geo = horizontalGeometryOrNull(size, plotInsets, rightPx, domain, rowCount, transition.current())
+                val geo = horizontalGeometryOrNull(size, plotInsets, rightPx, domain, rowCount, series, transition.current())
                 val seriesDraw = geo?.let {
                     horizontalBarsDraw(it, stacked, barWidthFraction, cornerPx, valueLabels, labelColor)
                 }
@@ -204,7 +202,7 @@ internal fun HorizontalBarPlot(
             },
         )
 
-        // Scrub overlay: the only reader of scrub.index. Dims the other rows.
+        // Scrub overlay: the only layer that reads scrub.index. Dims the other rows.
         Spacer(
             modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
                 val plot = horizontalPlotRect(size, plotInsets, rightPx)
@@ -221,29 +219,46 @@ internal fun HorizontalBarPlot(
             },
         )
 
-        val activeIdx = scrub.index
-        if (showTooltip && activeIdx != null && activeIdx in 0 until rowCount && canvasSize.width > 0) {
-            val plot = horizontalPlotRect(Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()), plotInsets, rightPx)
-            val span = domain.endInclusive - domain.start
-            val slot = plot.height / rowCount
-            // Right end of the row's longest bar: the tooltip sits to its right (left when there is no room), beside the row, never over a bar.
-            val endValue = rowEndValue(series, activeIdx, stacked)
-            val anchorX = if (span > 0f) plot.left + (endValue - domain.start) / span * plot.width else plot.left
-            val anchorY = plot.top + slot * (activeIdx + 0.5f)
-            val gapPx = with(density) { 8.dp.toPx() }
-            ChartTooltip(
-                title = rows[activeIdx],
-                entries = tooltipEntries(series, activeIdx, valueFormatter),
-                modifier = Modifier.layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                    val x = tooltipX(anchorX, placeable.width.toFloat(), gapPx, 0f, constraints.maxWidth.toFloat())
-                    // Below the row (above when there is no room): the same one-dimensional rule as the x placement.
-                    val y = tooltipX(anchorY, placeable.height.toFloat(), slot / 2f + gapPx / 2f, 0f, constraints.maxHeight.toFloat())
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
-                },
-            )
+        if (showTooltip) {
+            HorizontalBarTooltip(scrub, series, rows, stacked, domain, plotInsets, rightPx, valueFormatter)
         }
     }
+}
+
+/** The tooltip of the selected row. Its own composable, so only it recomposes when the selection moves. */
+@Composable
+private fun HorizontalBarTooltip(
+    scrub: ChartScrubState,
+    series: List<ChartSeries>,
+    rows: List<String>,
+    stacked: Boolean,
+    domain: ClosedFloatingPointRange<Float>,
+    plotInsets: PlotInsets,
+    rightPx: Float,
+    valueFormatter: (Float) -> String,
+) {
+    val activeIdx = scrub.index?.takeIf { it in rows.indices } ?: return
+    val span = domain.endInclusive - domain.start
+    // Right end of the row's longest bar: the tooltip sits to its right (left when there is no room), beside the row, never over a bar.
+    val endValue = rowEndValue(series, activeIdx, stacked)
+    val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
+    ChartTooltip(
+        title = rows[activeIdx],
+        entries = tooltipEntries(series, activeIdx, valueFormatter),
+        modifier = Modifier.layout { measurable, constraints ->
+            // The parent has a fixed size, so the constraints are the canvas size.
+            val canvas = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            val plot = horizontalPlotRect(canvas, plotInsets, rightPx)
+            val slot = plot.height / rows.size
+            val anchorX = if (span > 0f) plot.left + (endValue - domain.start) / span * plot.width else plot.left
+            val anchorY = plot.top + slot * (activeIdx + 0.5f)
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val x = tooltipX(anchorX, placeable.width.toFloat(), gapPx, 0f, canvas.width)
+            // Below the row (above when there is no room): the same one-dimensional rule as the x placement.
+            val y = tooltipX(anchorY, placeable.height.toFloat(), slot / 2f + gapPx / 2f, 0f, canvas.height)
+            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
+        },
+    )
 }
 
 /** Gap between the category labels and the plot. */
@@ -267,15 +282,12 @@ private fun CacheDrawScope.prepareHorizontalAxes(
     canvasWidth: Float,
     domain: ClosedFloatingPointRange<Float>,
     ticks: List<Float>,
-    tickFormatter: (Float) -> String,
+    tickLabels: List<TextLayoutResult>,
     categoryLabels: List<TextLayoutResult>,
     categoryRightInset: Float,
     rowCount: Int,
-    showTicks: Boolean,
     showValueGrid: Boolean,
     showCategoryGrid: Boolean,
-    textMeasurer: TextMeasurer,
-    labelStyle: TextStyle,
     gridColor: Color,
     labelColor: Color,
 ): DrawScope.() -> Unit {
@@ -288,7 +300,6 @@ private fun CacheDrawScope.prepareHorizontalAxes(
     val slot = plotRect.height / rowCount
     val rowCenters = FloatArray(rowCount) { plotRect.top + slot * (it + 0.5f) }
 
-    val tickLabels = if (showTicks) ticks.map { textMeasurer.measure(tickFormatter(it), labelStyle) } else emptyList()
     val tickLayout = xLabelLayout(
         centers = tickX.toList().take(tickLabels.size),
         widths = tickLabels.map { it.size.width.toFloat() },
@@ -362,13 +373,13 @@ private fun horizontalBarsDraw(
     val bars = ArrayList<BarSpec>()
     val labels = ArrayList<PlacedLabel>()
     for (row in 0 until geo.rowCount) {
-        val specs = barSpecsForSlot(geo.series, row, stacked, geo.rowTop(row), geo.slotHeight, widthFraction) { geo.xFor(it) }
+        val specs = barSpecsForSlot(geo.series, row, stacked, geo.rowTop(row), geo.slotHeight, widthFraction, geo.values) { geo.xFor(it) }
         bars.addAll(specs)
         if (valueLabels == null) continue
         if (stacked) {
             // One label per stack: the net total, past the end of the positive stack.
             val label = valueLabels.firstOrNull()?.getOrNull(row) ?: continue
-            val x = geo.xFor(stackedSegments(geo.series, row).positiveTotal) + VALUE_LABEL_GAP_PX
+            val x = geo.xFor(stackedSegments(geo.series, row, geo.values).positiveTotal) + VALUE_LABEL_GAP_PX
             labels.add(PlacedLabel(label, x, geo.rowCenter(row) - label.size.height / 2f))
         } else {
             for (spec in specs) {
@@ -391,17 +402,21 @@ private fun horizontalBarsDraw(
                 // barCornerRadii speaks in top / bottom; for a horizontal bar the far end is the right (positive) or left one.
                 val far = CornerRadius(max(radii.top, radii.bottom))
                 val near = CornerRadius.Zero
-                barPath.reset()
-                barPath.addRoundRect(
-                    RoundRect(
-                        rect = Rect(left, bar.cross, right, bar.cross + bar.thickness),
-                        topLeft = if (bar.positive) near else far,
-                        bottomLeft = if (bar.positive) near else far,
-                        topRight = if (bar.positive) far else near,
-                        bottomRight = if (bar.positive) far else near,
+                if (far == near) {
+                    drawRect(bar.color, Offset(left, bar.cross), Size(right - left, bar.thickness))
+                } else {
+                    barPath.reset()
+                    barPath.addRoundRect(
+                        RoundRect(
+                            rect = Rect(left, bar.cross, right, bar.cross + bar.thickness),
+                            topLeft = if (bar.positive) near else far,
+                            bottomLeft = if (bar.positive) near else far,
+                            topRight = if (bar.positive) far else near,
+                            bottomRight = if (bar.positive) far else near,
+                        )
                     )
-                )
-                drawPath(barPath, bar.color)
+                    drawPath(barPath, bar.color)
+                }
             }
         }
         if (growth >= 1f) {

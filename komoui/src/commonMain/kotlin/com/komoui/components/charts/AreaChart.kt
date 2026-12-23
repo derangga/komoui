@@ -28,7 +28,8 @@ import com.komoui.themes.styles
  *
  * When [scrollable] is true the plot area scrolls horizontally and each
  * x-category is given at least [minColumnWidth] of space. The y-axis labels
- * stay pinned on the left. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
+ * stay pinned on the left. The content is capped at 262,000 px (Compose's layout limit), so with thousands of
+ * categories columns get narrower than [minColumnWidth]. Tooltips work in this mode too: tap a column, or long-press and drag to scrub
  * (a plain drag scrolls).
  *
  * [scrollState] is used only when [scrollable] is true and the content is wider than the viewport.
@@ -98,9 +99,9 @@ fun AreaChart(
             // Gradient runs from the far edge toward the baseline (baseline at the domain top -> start at the bottom).
             val gradientStartY = if (zero >= geo.domain.endInclusive) plotRect.bottom else plotRect.top
 
-            val layers = geo.series.mapNotNull { s ->
-                // Clamp to the shared column count so a longer series doesn't draw past the plot.
-                val raw = geo.positions(s.points.take(geo.columnCount).map { it.y })
+            val layers = geo.series.indices.mapNotNull { i ->
+                val s = geo.series[i]
+                val raw = geo.positions(geo.values[i])
                 val points = decimateForPlot(raw, plotRect.width)
                 if (points.isEmpty()) return@mapNotNull null
 

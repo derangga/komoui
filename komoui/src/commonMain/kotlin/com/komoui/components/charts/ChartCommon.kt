@@ -41,12 +41,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -388,22 +386,26 @@ private enum class GestureStart { Tap, Scrub, LongPress, Cancel }
  * viewport does not scroll, so a plain drag scrubs there like in a non-scrollable chart).
  *
  * Positions are local to the node this modifier sits on; on the scrolled content box that is content
- * coordinates, so [plotLeft] / [plotWidth] describe the whole (unscrolled) content.
+ * coordinates, so the plot describes the whole (unscrolled) content. The plot spans the node's width from
+ * [plotStart] to [plotEndInset] before its end; the size is read per pick, so a resize needs no recomposition.
  *
- * With [vertical] the slots are stacked along y instead (horizontal bar rows): [plotLeft] / [plotWidth]
- * then mean the plot's top and height. Pass `scrolls = true` there, so only a long press scrubs and a
+ * With [vertical] the slots are stacked along y instead (horizontal bar rows): [plotStart] / [plotEndInset]
+ * are then the plot's top and bottom insets. Pass `scrolls = true` there, so only a long press scrubs and a
  * plain (vertical) drag is left to a scrolling parent.
  */
 internal fun Modifier.chartGestures(
     columnCount: Int,
-    plotLeft: Float,
-    plotWidth: Float,
     scrolls: Boolean,
     vertical: Boolean = false,
+    plotStart: Float = 0f,
+    plotEndInset: Float = 0f,
     selected: () -> Int?,
     onSelect: (Int?) -> Unit,
-): Modifier = this.pointerInput(columnCount, plotLeft, plotWidth, scrolls, vertical) {
-    fun pick(p: Offset) = columnAt(if (vertical) p.y else p.x, plotLeft, plotWidth, columnCount)
+): Modifier = this.pointerInput(columnCount, plotStart, plotEndInset, scrolls, vertical) {
+    fun pick(p: Offset): Int? {
+        val length = (if (vertical) size.height else size.width) - plotStart - plotEndInset
+        return columnAt(if (vertical) p.y else p.x, plotStart, length, columnCount)
+    }
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val start = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -463,7 +465,7 @@ private suspend fun AwaitPointerEventScope.awaitGestureStart(
 }
 
 /**
- * Cache phase of the plot's static layer: measures the x labels, picks their stride / positions and
+ * Cache phase of the plot's static layer: picks the stride / positions of the [measuredLabels] and
  * precomputes the grid line coordinates, then returns a draw lambda that only issues draw calls.
  * Reads no animation or scrub state, so it is rebuilt only when [ChartScaffold]'s `drawWithCache`
  * block is (size, data, style change).
@@ -476,15 +478,12 @@ private suspend fun AwaitPointerEventScope.awaitGestureStart(
  */
 internal fun CacheDrawScope.prepareAxesAndGrid(
     plotRect: Rect,
-    xLabels: List<String>,
+    columnCount: Int,
+    measuredLabels: List<TextLayoutResult>,
     yTicks: List<Float>,
     domain: ClosedFloatingPointRange<Float>,
-    showX: Boolean,
     showHorizontalGrid: Boolean,
     showVerticalGrid: Boolean,
-    xLabelFormatter: (String) -> String,
-    textMeasurer: TextMeasurer,
-    labelStyle: TextStyle,
     gridColor: Color,
     labelColor: Color,
 ): DrawScope.() -> Unit {
@@ -498,22 +497,20 @@ internal fun CacheDrawScope.prepareAxesAndGrid(
         FloatArray(yTicks.size) { plotRect.bottom - ((yTicks[it] - domain.start) / span) * plotRect.height }
     } else FloatArray(0)
 
-    val slot = if (xLabels.isNotEmpty()) plotRect.width / xLabels.size else 0f
-    val vX = if (showVerticalGrid && xLabels.isNotEmpty()) {
-        FloatArray(xLabels.size) { plotRect.left + slot * (it + 0.5f) }
+    val slot = if (columnCount > 0) plotRect.width / columnCount else 0f
+    val vX = if (showVerticalGrid && columnCount > 0) {
+        FloatArray(columnCount) { plotRect.left + slot * (it + 0.5f) }
     } else FloatArray(0)
 
-    var measuredLabels = emptyList<TextLayoutResult>()
     var layout = emptyList<Pair<Int, Float>>()
-    if (showX && xLabels.isNotEmpty()) {
-        measuredLabels = xLabels.map { textMeasurer.measure(xLabelFormatter(it), labelStyle) }
+    if (measuredLabels.isNotEmpty()) {
         val stride = xLabelStride(
             widestLabelPx = measuredLabels.maxOf { it.size.width }.toFloat(),
             slotWidthPx = slot,
             minGapPx = 8.dp.toPx(),
         )
         layout = xLabelLayout(
-            centers = List(xLabels.size) { plotRect.left + slot * (it + 0.5f) },
+            centers = List(measuredLabels.size) { plotRect.left + slot * (it + 0.5f) },
             widths = measuredLabels.map { it.size.width.toFloat() },
             left = plotRect.left,
             right = plotRect.right,
@@ -692,37 +689,46 @@ internal fun chartSemanticsLabel(
     }
 }
 
-/**
- * Per-point linear interpolation from [from] to [to] at [t] (0 = [from]'s values, 1 = [to]). The
- * result has [to]'s structure, key / label / color and x labels. Series match by key and points by
- * index; a series or point with no counterpart in [from] keeps its [to] value, and series only in
- * [from] are dropped.
- */
-internal fun lerpSeries(from: List<ChartSeries>, to: List<ChartSeries>, t: Float): List<ChartSeries> {
-    if (t >= 1f) return to
-    val fromByKey = from.associateBy { it.key }
-    return to.map { s ->
-        val prev = fromByKey[s.key] ?: return@map s
-        s.copy(
-            points = s.points.mapIndexed { i, p ->
-                val q = prev.points.getOrNull(i) ?: return@mapIndexed p
-                p.copy(y = q.y + (p.y - q.y) * t)
-            }
-        )
-    }
-}
+/** The y values of [series]: one array per series, one entry per point. */
+internal fun seriesValues(series: List<ChartSeries>): List<FloatArray> =
+    series.map { s -> FloatArray(s.points.size) { s.points[it].y } }
 
 /**
- * One data change as [ChartScaffold] shows it: [from] is what was on screen when [target] became the
- * data, and [morph] runs 0 to 1 between them (it starts at 1 when nothing should animate).
+ * Per-point linear interpolation from [from] (values by series key) to the values of [to] at [t]
+ * (0 = [from]'s values, 1 = [to]'s). The result is laid out like [seriesValues] of [to]. Series match by
+ * key and points by index; a series or point with no counterpart in [from] keeps its [to] value, and
+ * series only in [from] are dropped.
+ */
+internal fun lerpValues(from: Map<String, FloatArray>, to: List<ChartSeries>, t: Float): List<FloatArray> =
+    to.map { s ->
+        val prev = from[s.key]
+        FloatArray(s.points.size) { i ->
+            val y = s.points[i].y
+            if (t >= 1f || prev == null || i >= prev.size) y else prev[i] + (y - prev[i]) * t
+        }
+    }
+
+/**
+ * One data change as [ChartScaffold] shows it: [from] holds the values (by series key) that were on screen
+ * when [target] became the data, and [morph] runs 0 to 1 between them (it starts at 1 when nothing should
+ * animate).
  */
 internal class SeriesTransition(
-    val from: List<ChartSeries>,
+    val from: Map<String, FloatArray>,
     val target: List<ChartSeries>,
     val morph: Animatable<Float, AnimationVector1D>,
 ) {
-    /** The values on screen right now: [from] to [target] at the current [morph] value. */
-    fun current(): List<ChartSeries> = lerpSeries(from, target, morph.value)
+    // Built once: a settled chart asks for these on every cache rebuild.
+    private val targetValues by lazy { seriesValues(target) }
+
+    /** The values on screen right now, laid out like [seriesValues] of [target]. Reads [morph]. Don't write to the arrays. */
+    fun current(): List<FloatArray> {
+        val t = morph.value
+        return if (t >= 1f) targetValues else lerpValues(from, target, t)
+    }
+
+    /** [current] keyed by series key, the start of the next transition. */
+    fun currentByKey(): Map<String, FloatArray> = target.map { it.key }.zip(current()).toMap()
 }
 
 /** Remembers the latest [SeriesTransition] so the next one can start from what it displays. */
@@ -766,9 +772,9 @@ internal fun rememberChartAnimation(series: List<ChartSeries>, animate: Boolean,
         val previous = transitionHolder.last
         if (animate && previous != null && previous.target.any { it.points.isNotEmpty() }) {
             // withoutReadObservation: the morph value must not subscribe composition to every frame.
-            SeriesTransition(Snapshot.withoutReadObservation { previous.current() }, series, Animatable(0f))
+            SeriesTransition(Snapshot.withoutReadObservation { previous.currentByKey() }, series, Animatable(0f))
         } else {
-            SeriesTransition(series, series, Animatable(1f))
+            SeriesTransition(emptyMap(), series, Animatable(1f))
         }
     }
     // Committed only with the composition, so an abandoned one can't leave `last` on a never-shown transition.
@@ -787,8 +793,9 @@ internal fun rememberChartAnimation(series: List<ChartSeries>, animate: Boolean,
  * Plot geometry handed to a chart's prepare phase by [ChartScaffold]. Rebuilt when the canvas size,
  * data or style change, and every frame while a data morph runs, never otherwise.
  *
- * @property series The series to draw: the interpolated values while morphing, else the data itself.
- *   Same structure (series, points) as the data passed to [ChartScaffold].
+ * @property series The data passed to [ChartScaffold]: structure and colors. Its y values are the targets.
+ * @property values The y values to draw, one array per series and one entry per point: interpolated while
+ *   morphing, else the data's own.
  */
 @Immutable
 internal class ChartPlotGeometry(
@@ -798,13 +805,14 @@ internal class ChartPlotGeometry(
     val columnCount: Int,
     val slotWidth: Float,
     val series: List<ChartSeries>,
+    val values: List<FloatArray>,
 ) {
     /** Canvas y coordinate of [value] on the plot's domain (not clamped to the plot). */
     fun yFor(value: Float): Float = plotRect.bottom - ((value - domain.start) / span) * plotRect.height
 
     /** Canvas position of each value, one per column starting at column 0 (the point of column i is `values[i]`). */
-    fun positions(values: List<Float>): List<Offset> =
-        values.mapIndexed { i, v -> Offset(plotRect.left + slotWidth * (i + 0.5f), yFor(v)) }
+    fun positions(values: FloatArray): List<Offset> =
+        List(min(values.size, columnCount)) { Offset(plotRect.left + slotWidth * (it + 0.5f), yFor(values[it])) }
 }
 
 /**
@@ -813,27 +821,27 @@ internal class ChartPlotGeometry(
  */
 internal fun DrawScope.drawScrubDots(
     geometry: ChartPlotGeometry,
-    series: List<ChartSeries>,
     index: Int,
     dotPx: Float,
     innerColor: Color,
 ) {
-    for (s in series) {
-        val p = s.points.getOrNull(index) ?: continue
-        val center = Offset(geometry.plotRect.left + geometry.slotWidth * (index + 0.5f), geometry.yFor(p.y))
-        drawCircle(color = s.color, radius = dotPx + 1.5f, center = center)
+    for (i in geometry.series.indices) {
+        val values = geometry.values[i]
+        if (index >= values.size) continue
+        val center = Offset(geometry.plotRect.left + geometry.slotWidth * (index + 0.5f), geometry.yFor(values[index]))
+        drawCircle(color = geometry.series[i].color, radius = dotPx + 1.5f, center = center)
         drawCircle(color = innerColor, radius = dotPx, center = center)
     }
 }
 
 /**
  * [ChartScaffold]'s `prepareOverlay` for line and area charts: draws the scrub dots of the displayed
- * ([ChartPlotGeometry.series]) values at the active column. Cheap, so it is rebuilt per overlay-cache
+ * ([ChartPlotGeometry.values]) values at the active column. Cheap, so it is rebuilt per overlay-cache
  * rebuild instead of being shared with the series layer.
  */
 internal fun scrubDotsOverlay(dotPx: Float, innerColor: Color): (ChartPlotGeometry) -> (DrawScope.(Int) -> Unit) =
     { geo ->
-        val draw: DrawScope.(Int) -> Unit = { index -> drawScrubDots(geo, geo.series, index, dotPx, innerColor) }
+        val draw: DrawScope.(Int) -> Unit = { index -> drawScrubDots(geo, index, dotPx, innerColor) }
         draw
     }
 
@@ -844,6 +852,7 @@ private fun plotGeometryOrNull(
     domain: ClosedFloatingPointRange<Float>,
     columnCount: Int,
     series: List<ChartSeries>,
+    values: List<FloatArray>,
 ): ChartPlotGeometry? {
     val span = domain.endInclusive - domain.start
     if (columnCount <= 0 || series.isEmpty() || span <= 0f) return null
@@ -855,6 +864,7 @@ private fun plotGeometryOrNull(
         columnCount = columnCount,
         slotWidth = plotRect.width / columnCount,
         series = series,
+        values = values,
     )
 }
 
@@ -865,31 +875,38 @@ private fun plotGeometryOrNull(
  *
  * Drawing is split in three layers so animation and scrubbing stay cheap, each with its own `graphicsLayer`:
  *  - a static layer (grid + x labels) and the pinned y-axis, each a `drawWithCache` whose cache block
- *    measures text and builds geometry and whose draw block reads no animation / scrub state;
+ *    lays out the text and builds geometry and whose draw block reads no animation / scrub state (x labels
+ *    are measured outside it, so a resize doesn't measure them again);
  *  - a series layer whose cache block calls [preparePlot] once per size / data / style change (the
  *    chart builds its paths, brushes and bar rects there) and returns the draw lambda taking the intro
  *    progress. It never reads `scrub.index`, so scrubbing doesn't re-record bars / paths;
- *  - a scrub overlay layer that is the only reader of `scrub.index`: the indicator line, then (when
- *    [prepareOverlay] is given) the chart's scrub dots. Its cache block builds the geometry itself
- *    from the same inputs as the series layer (no shared mutable state, so it can't go stale) and
- *    (with dots) reads the morph value too, so the dots follow the displayed values while a data morph runs.
+ *  - a scrub overlay layer, the only layer that reads `scrub.index`: the indicator line, then (when
+ *    [prepareOverlay] is given) the chart's scrub dots. Its cache block reads the selection and, only
+ *    while a column is selected, builds the geometry itself from the same inputs as the series layer (no
+ *    shared mutable state, so it can't go stale) and (with [prepareOverlay]) reads the morph value too, so
+ *    the dots follow the displayed values while a data morph runs.
+ *
+ * The tooltip is a separate composable that reads `scrub.index`, so a selection change doesn't recompose
+ * the scaffold, and no canvas size goes through state. Only a [scrollable] chart subcomposes (to learn its
+ * viewport); its content width is capped at [MaxScrollContentPx].
  *
  * Data updates: the intro (reveal / grow-in, `progress`) runs once, on the first data. A later
  * change of [series] tweens every value from the one displayed to the new one (matched by series key,
  * then point index) over [animationDurationMillis], interrupted transitions continuing from where
  * they were. The transition is set up in composition, so the frame that first shows new data already
- * draws the old values. The y domain, ticks and tooltip use the new data at once; [ChartPlotGeometry.series]
+ * draws the old values. The y domain, ticks and tooltip use the new data at once; [ChartPlotGeometry.values]
  * carries the interpolated values to [preparePlot] and [prepareOverlay]. With [animate] false values snap.
  *
  * Cache invalidation: `drawWithCache` rebuilds on size change and when state read in the cache block
  * changes, and its modifier element is equal only for the same lambda instance. The static and y-axis
- * cache blocks read no state; the series and overlay ones read only the transition's morph value, so they rebuild
- * every frame while a data morph runs and otherwise only when its captures change. Those captures are
+ * cache blocks read no state; the series one reads only the transition's morph value, so it rebuilds every
+ * frame while a data morph runs; the overlay one also reads `scrub.index`, so it rebuilds when the selected
+ * column changes and follows the morph only while one is selected. Otherwise they rebuild only when their
+ * captures change. Those captures are
  * plain values, and the Compose compiler (strong skipping, the default) memoizes the lambdas keyed on
  * exactly them. So a change to series,
  * domain / ticks, axis options, theme colours, label style, density, insets, [preparePlot] or [prepareOverlay] yields a
- * new lambda and a rebuild, while unrelated recompositions (e.g. the tooltip following the scrub) keep
- * the cache.
+ * new lambda and a rebuild, while unrelated recompositions keep the cache.
  *
  * [scrollState] is owned by the caller so it survives [scrollable] / width changes; it drives the
  * horizontal scroll and the tooltip's visible bounds.
@@ -951,7 +968,6 @@ internal fun ChartScaffold(
     val transition = animation.transition
 
     val scrub = rememberChartScrubState()
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     // A selection can outlive its column (data shrank) or its tooltip (showTooltip turned off).
     SideEffect {
         val idx = scrub.index
@@ -961,11 +977,88 @@ internal fun ChartScaffold(
     val showHorizontalGrid = axisOptions.showHorizontalGrid
     val showVerticalGrid = axisOptions.showVerticalGrid
     val xLabelFormatter = axisOptions.xLabelFormatter
+    // Outside the draw cache, so a resize doesn't measure them again.
+    val measuredXLabels = remember(xLabels, showXLabels, xLabelFormatter, textMeasurer, labelStyle, density) {
+        if (showXLabels) xLabels.map { textMeasurer.measure(xLabelFormatter(it), labelStyle) } else emptyList()
+    }
 
-    // Not recomputed per scrub frame: the tooltip recomposes this scaffold on every frame.
     val a11yLabel = remember(series, axisOptions.valueFormatter, stacked) {
         chartSemanticsLabel(series, axisOptions.valueFormatter, stacked)
     }
+
+    // Shared by the scrolling and the fixed container; [viewportPx] is null unless the plot really scrolls.
+    val plotContent: @Composable (Modifier, Float?) -> Unit = { contentModifier, viewportPx ->
+        // Sits on the content box, so pointer positions are already content coordinates when scrolled.
+        val gestureMod = if (showTooltip && columnCount > 0) {
+            Modifier.chartGestures(
+                columnCount = columnCount,
+                scrolls = viewportPx != null,
+                selected = { scrub.index },
+            ) { idx -> scrub.index = idx }
+        } else Modifier
+
+        Box(modifier = contentModifier.then(gestureMod)) {
+            // Static layer: graphicsLayer gives it its own render layer, so draw invalidations of the
+            // dynamic layer below don't re-record or replay the grid and x labels.
+            Spacer(
+                modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                    val plotRect = computePlotRect(size, plotInsets)
+                    val draw = prepareAxesAndGrid(
+                        plotRect = plotRect,
+                        columnCount = columnCount,
+                        measuredLabels = measuredXLabels,
+                        yTicks = ticks,
+                        domain = domain,
+                        showHorizontalGrid = showHorizontalGrid,
+                        showVerticalGrid = showVerticalGrid,
+                        gridColor = gridColor,
+                        labelColor = labelColor,
+                    )
+                    onDrawBehind(draw)
+                },
+            )
+
+            // Series layer: geometry is prepared in the cache block; only the returned lambda runs
+            // per frame and it reads only progress, never scrub.index. Its own graphicsLayer
+            // confines the per-frame re-record to this layer.
+            Spacer(
+                modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                    // morph.value is read here (cache block) so the geometry rebuilds each frame only while morphing.
+                    val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, series, transition.current())
+                    val seriesDraw = geo?.let { preparePlot(it) }
+                    onDrawBehind {
+                        seriesDraw?.invoke(this, progress.value)
+                    }
+                },
+            )
+
+            // Scrub overlay layer, above the series, so a scrub frame never re-records bars / paths.
+            Spacer(
+                modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+                    // Read here, not in the draw block: nothing is interpolated while nothing is selected.
+                    val index = scrub.index?.takeIf { it < columnCount }
+                        ?: return@drawWithCache onDrawBehind {}
+                    // Displayed values (and the per-frame rebuild while morphing) only matter to the dots.
+                    val values = if (prepareOverlay != null) transition.current() else emptyList()
+                    val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, series, values)
+                        ?: return@drawWithCache onDrawBehind {}
+                    val drawIndicator = prepareScrubIndicator(geo.plotRect, columnCount, indicatorColor)
+                    val drawOverlay = prepareOverlay?.invoke(geo)
+                    onDrawBehind {
+                        drawIndicator(index)
+                        drawOverlay?.invoke(this, index)
+                    }
+                },
+            )
+
+            // Inside the content box, so placement works in content coordinates; the bounds lambda
+            // (read at layout time only) gives the visible part of it.
+            if (showTooltip) {
+                ScaffoldTooltip(scrub, series, xLabels, axisOptions.valueFormatter, animate, scrollState, viewportPx)
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -989,121 +1082,79 @@ internal fun ChartScaffold(
                 )
             }
 
-            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val viewportDp = maxWidth
-                val rawContentDp = if (columnCount > 0) minColumnWidth * columnCount else viewportDp
-                val contentWidthDp = if (scrollable) maxOf(rawContentDp, viewportDp) else viewportDp
-                val needsScroll = scrollable && contentWidthDp > viewportDp
+            if (scrollable) {
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    val viewportDp = maxWidth
+                    val contentWidthDp = scrollContentWidth(
+                        columnCount = columnCount,
+                        minColumnWidth = minColumnWidth,
+                        viewport = viewportDp,
+                        max = with(density) { MaxScrollContentPx.toDp() },
+                    )
+                    val needsScroll = contentWidthDp > viewportDp
 
-                val scrollMod = if (needsScroll) {
-                    Modifier.horizontalScroll(scrollState)
-                } else Modifier
-
-                Box(modifier = Modifier.fillMaxSize().then(scrollMod)) {
-                    // Sits on the content box, so pointer positions are already content coordinates when scrolled.
-                    val gestureMod = if (showTooltip && columnCount > 0) {
-                        Modifier.chartGestures(
-                            columnCount = columnCount,
-                            plotLeft = 0f,
-                            plotWidth = canvasSize.width.toFloat(),
-                            scrolls = needsScroll,
-                            selected = { scrub.index },
-                        ) { idx -> scrub.index = idx }
+                    val scrollMod = if (needsScroll) {
+                        Modifier.horizontalScroll(scrollState)
                     } else Modifier
 
-                    Box(
-                        modifier = Modifier
-                            .width(contentWidthDp)
-                            .fillMaxHeight()
-                            .onSizeChanged { canvasSize = it }
-                            .then(gestureMod),
-                    ) {
-                        // Static layer: graphicsLayer gives it its own render layer, so draw invalidations of the
-                        // dynamic layer below don't re-record or replay the grid and x labels.
-                        Spacer(
-                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-                                val plotRect = computePlotRect(size, plotInsets)
-                                val draw = prepareAxesAndGrid(
-                                    plotRect = plotRect,
-                                    xLabels = xLabels,
-                                    yTicks = ticks,
-                                    domain = domain,
-                                    showX = showXLabels,
-                                    showHorizontalGrid = showHorizontalGrid,
-                                    showVerticalGrid = showVerticalGrid,
-                                    xLabelFormatter = xLabelFormatter,
-                                    textMeasurer = textMeasurer,
-                                    labelStyle = labelStyle,
-                                    gridColor = gridColor,
-                                    labelColor = labelColor,
-                                )
-                                onDrawBehind(draw)
-                            },
+                    Box(modifier = Modifier.fillMaxSize().then(scrollMod)) {
+                        plotContent(
+                            Modifier.width(contentWidthDp).fillMaxHeight(),
+                            if (needsScroll) with(density) { viewportDp.toPx() } else null,
                         )
-
-                        // Series layer: geometry is prepared in the cache block; only the returned lambda runs
-                        // per frame and it reads only progress, never scrub.index. Its own graphicsLayer
-                        // confines the per-frame re-record to this layer.
-                        Spacer(
-                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-                                // morph.value is read here (cache block) so the geometry rebuilds each frame only while morphing.
-                                val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, transition.current())
-                                val seriesDraw = geo?.let { preparePlot(it) }
-                                onDrawBehind {
-                                    seriesDraw?.invoke(this, progress.value)
-                                }
-                            },
-                        )
-
-                        // Scrub overlay layer, above the series: the only reader of scrub.index, so a scrub
-                        // frame re-records just this layer (one dashed line plus the dots).
-                        Spacer(
-                            modifier = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-                                // Displayed values (and the per-frame rebuild while morphing) only matter to the dots.
-                                val shown = if (prepareOverlay != null) transition.current() else series
-                                val geo = plotGeometryOrNull(size, plotInsets, domain, columnCount, shown)
-                                val drawIndicator = geo?.let { prepareScrubIndicator(it.plotRect, columnCount, indicatorColor) }
-                                val drawOverlay = geo?.let { prepareOverlay?.invoke(it) }
-                                onDrawBehind {
-                                    if (drawIndicator == null) return@onDrawBehind
-                                    val scrubIndex = scrub.index?.takeIf { it < columnCount } ?: return@onDrawBehind
-                                    drawIndicator(scrubIndex)
-                                    drawOverlay?.invoke(this, scrubIndex)
-                                }
-                            },
-                        )
-
-                        // Inside the content box, so placement works in content coordinates; the bounds lambda
-                        // (read at layout time only) gives the visible part of it.
-                        val activeIdx = scrub.index
-                        if (showTooltip && activeIdx != null && activeIdx in 0 until columnCount) {
-                            val slotWidthPx = canvasSize.width.toFloat() / columnCount
-                            val title = xLabels.getOrNull(activeIdx).orEmpty()
-                            val entries = tooltipEntries(series, activeIdx, axisOptions.valueFormatter)
-                            val viewportPx = with(density) { viewportDp.toPx() }
-                            ChartTooltip(
-                                title = title,
-                                entries = entries,
-                                modifier = Modifier.chartTooltipPlacement(
-                                    anchorX = slotWidthPx * (activeIdx + 0.5f),
-                                    gapPx = with(density) { 8.dp.toPx() },
-                                    topPx = with(density) { 8.dp.toPx() },
-                                    animate = animate,
-                                    bounds = {
-                                        if (needsScroll) {
-                                            val left = scrollState.value.toFloat()
-                                            left..(left + viewportPx)
-                                        } else 0f..canvasSize.width.toFloat()
-                                    },
-                                ),
-                            )
-                        }
                     }
                 }
+            } else {
+                // Nothing to measure the viewport for, so no subcomposition.
+                plotContent(Modifier.weight(1f).fillMaxHeight(), null)
             }
         }
     }
 }
+
+/** The tooltip of the selected column. Its own composable, so only it recomposes when the selection moves. */
+@Composable
+private fun ScaffoldTooltip(
+    scrub: ChartScrubState,
+    series: List<ChartSeries>,
+    xLabels: List<String>,
+    format: (Float) -> String,
+    animate: Boolean,
+    scrollState: ScrollState,
+    viewportPx: Float?,
+) {
+    val activeIdx = scrub.index?.takeIf { it in xLabels.indices } ?: return
+    val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
+    ChartTooltip(
+        title = xLabels[activeIdx],
+        entries = tooltipEntries(series, activeIdx, format),
+        modifier = Modifier.chartTooltipPlacement(
+            anchorX = { contentWidth -> contentWidth / xLabels.size * (activeIdx + 0.5f) },
+            gapPx = gapPx,
+            topPx = gapPx,
+            animate = animate,
+            bounds = { contentWidth ->
+                if (viewportPx != null) {
+                    val left = scrollState.value.toFloat()
+                    left..(left + viewportPx)
+                } else 0f..contentWidth
+            },
+        ),
+    )
+}
+
+/**
+ * Widest scrollable content, in px: `Constraints` throws from 262,143 px up (for a height under 8,191 px),
+ * which thousands of columns reach.
+ */
+private const val MaxScrollContentPx = 262_000
+
+/**
+ * Width of a scrollable plot: [minColumnWidth] per column, capped at [max], and never narrower than the
+ * [viewport].
+ */
+internal fun scrollContentWidth(columnCount: Int, minColumnWidth: Dp, viewport: Dp, max: Dp): Dp =
+    maxOf(minOf(minColumnWidth * columnCount, max), viewport)
 
 /**
  * Y-axis tick formatter for [formatter] on an axis with [ticks]: the default one gets step-aware tick
@@ -1155,21 +1206,22 @@ private class TooltipPlacementState {
 
 /**
  * Places a [ChartTooltip] by its measured width via [tooltipX], clamped to [bounds] (the visible
- * range in the parent's coordinates, e.g. the scroll viewport), [topPx] below the top.
+ * range in the parent's coordinates, e.g. the scroll viewport), [topPx] below the top. [anchorX] and
+ * [bounds] get the parent's width (the incoming max width) at layout time, so the parent must have a fixed one.
  *
  * The final x is animated (not the anchor), so a side flip glides instead of jumping. Only a column
- * change ([anchorX] differs) animates; the first placement and a target that moved with the same
+ * change ([anchorX]'s result differs) animates; the first placement and a target that moved with the same
  * anchor (scroll bounds or width changed) snap, so scrolling never makes it drift. The animated x and everything [bounds] reads are read only in the layout
  * lambda, so frames of the animation or of a scroll relayout this node and never recompose. The
  * animated value is re-clamped to [bounds] at placement, so it can never clip, even mid-scroll.
  */
 @Composable
 internal fun Modifier.chartTooltipPlacement(
-    anchorX: Float,
+    anchorX: (width: Float) -> Float,
     gapPx: Float,
     topPx: Float,
     animate: Boolean,
-    bounds: () -> ClosedFloatingPointRange<Float>,
+    bounds: (width: Float) -> ClosedFloatingPointRange<Float>,
 ): Modifier {
     val state = remember { TooltipPlacementState() }
     LaunchedEffect(state, animate) {
@@ -1186,13 +1238,15 @@ internal fun Modifier.chartTooltipPlacement(
         }
     }
     return layout { measurable, constraints ->
-        val range = bounds()
+        val parentWidth = constraints.maxWidth.toFloat()
+        val range = bounds(parentWidth)
+        val anchor = anchorX(parentWidth)
         // Cap at the visible width so a tooltip wider than the viewport wraps instead of clipping.
         val maxWidth = min(constraints.maxWidth.toFloat(), range.endInclusive - range.start).toInt().coerceAtLeast(0)
         val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth, minHeight = 0))
         val width = placeable.width.toFloat()
-        val target = tooltipX(anchorX, width, gapPx, range.start, range.endInclusive)
-        state.anchor = anchorX
+        val target = tooltipX(anchor, width, gapPx, range.start, range.endInclusive)
+        state.anchor = anchor
         state.target = target
         // Until the first snap the animated x is stale, so the first frame uses the target directly.
         val x = if (state.primed) {

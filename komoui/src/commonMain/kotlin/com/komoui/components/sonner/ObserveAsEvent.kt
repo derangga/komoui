@@ -23,7 +23,7 @@ fun <T> ObserveAsEvent(
     LaunchedEffect(lifecycleOwner.lifecycle, key1, key2, flow) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             withContext(Dispatchers.Main.immediate) {
-                flow.collect(currentOnEvent)
+                flow.collect { currentOnEvent(it) }
             }
         }
     }

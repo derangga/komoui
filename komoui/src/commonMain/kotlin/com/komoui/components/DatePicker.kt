@@ -3,7 +3,6 @@ package com.komoui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,7 @@ import com.komoui.themes.FieldColors
 import com.komoui.themes.KomoFieldDefaults
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
@@ -179,7 +179,7 @@ internal fun DatePickerScaffold(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusVisible()
     val isPressed by interactionSource.collectIsPressedAsState()
-    val currentBorderColor by animateColorAsState(
+    val currentBorderColor = animateColorAsState(
         targetValue = when {
             isError -> colors.errorBorder
             isFocused || isPressed || showCalendarPopup -> colors.focusedBorder
@@ -194,7 +194,7 @@ internal fun DatePickerScaffold(
                 .fillMaxWidth()
                 .height(KomoFieldDefaults.Height)
                 .clip(RoundedCornerShape(radius.md))
-                .border(1.dp, currentBorderColor, RoundedCornerShape(radius.md))
+                .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
                 .komoClickable(
                     onClick = { showCalendarPopup = !showCalendarPopup },
                     enabled = enabled,

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -44,6 +45,9 @@ import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * A Jetpack Compose Drawer (Bottom Sheet) component for KomoUI.
@@ -82,12 +86,21 @@ fun Drawer(
     // Keep the sheet composed until its hide animation finishes, so closing
     // (programmatic or otherwise) plays the exit animation instead of vanishing.
     var visible by remember { mutableStateOf(open) }
+    // True from the start of a hide until the sheet is removed. A reopen in between must call
+    // show() itself: ModalBottomSheet only shows itself when it enters composition.
+    var closing by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
         if (open) {
             visible = true
+            if (closing) {
+                closing = false
+                sheetState.show()
+            }
         } else if (visible) {
-            sheetState.hide()
+            closing = true
+            sheetState.hideUntilDone()
             visible = false
+            closing = false
         }
     }
 
@@ -217,6 +230,23 @@ fun Drawer(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * A drag, or the sheet's own enter animation, can interrupt [SheetState.hide]; retry until the
+ * hide completes or the calling coroutine itself is cancelled.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private suspend fun SheetState.hideUntilDone() {
+    while (true) {
+        try {
+            hide()
+            return
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            withFrameNanos {}
         }
     }
 }

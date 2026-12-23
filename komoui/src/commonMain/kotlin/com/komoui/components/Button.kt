@@ -202,9 +202,9 @@ fun Button(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val styles = MaterialTheme.styles
-    val isPressed = interactionSource.collectIsPressedAsState().value
+    val isPressed = interactionSource.collectIsPressedAsState()
 
-    val buttonColors = getButtonColors(variant, isPressed, styles)
+    val buttonColors = color ?: getButtonColors(variant, isPressed.value, styles)
 
     val borderStroke = when (variant) {
         ButtonVariant.Outline -> BorderStroke(1.dp, styles.input)
@@ -282,7 +282,7 @@ fun Button(
                 modifier = baseModifier,
                 enabled = isEnabled,
                 shape = shape,
-                colors = color ?: buttonColors,
+                colors = buttonColors,
                 contentPadding = resolvedContentPadding,
                 interactionSource = interactionSource
             ) {
@@ -298,7 +298,7 @@ fun Button(
                 modifier = baseModifier,
                 enabled = isEnabled,
                 shape = shape,
-                colors = color ?: buttonColors,
+                colors = buttonColors,
                 border = borderStroke,
                 contentPadding = resolvedContentPadding,
                 interactionSource = interactionSource

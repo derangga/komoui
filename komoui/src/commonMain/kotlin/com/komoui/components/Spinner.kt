@@ -10,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -111,7 +109,7 @@ private fun BounceSpinner(
     val durationMillis = 2000
     val transition = rememberInfiniteTransition(label = "bounceSpinner")
 
-    val scale1 by transition.animateFloatPhased(
+    val scale1 = transition.animateFloatPhased(
         initialValue = 0f,
         targetValue = 1f,
         durationMillis = durationMillis / 2,
@@ -119,7 +117,7 @@ private fun BounceSpinner(
         easing = EaseInOut,
         label = "bounceScale1"
     )
-    val alpha1 by transition.animateFloatPhased(
+    val alpha1 = transition.animateFloatPhased(
         initialValue = 1f,
         targetValue = 0.5f,
         durationMillis = durationMillis / 2,
@@ -127,7 +125,7 @@ private fun BounceSpinner(
         easing = EaseInOut,
         label = "bounceAlpha1"
     )
-    val scale2 by transition.animateFloatPhased(
+    val scale2 = transition.animateFloatPhased(
         initialValue = 0f,
         targetValue = 1f,
         durationMillis = durationMillis / 2,
@@ -135,7 +133,7 @@ private fun BounceSpinner(
         easing = EaseInOut,
         label = "bounceScale2"
     )
-    val alpha2 by transition.animateFloatPhased(
+    val alpha2 = transition.animateFloatPhased(
         initialValue = 1f,
         targetValue = 0.5f,
         durationMillis = durationMillis / 2,
@@ -145,20 +143,13 @@ private fun BounceSpinner(
     )
 
     Box(
-        modifier = modifier.size(size),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(size * scale1)
-                .background(color = color.copy(alpha = alpha1), shape = CircleShape)
-        )
-        Box(
-            modifier = Modifier
-                .size(size * scale2)
-                .background(color = color.copy(alpha = alpha2), shape = CircleShape)
-        )
-    }
+        modifier = modifier.size(size).drawBehind {
+            // A caller's modifier can make this box bigger than the spinner.
+            val maxRadius = minOf(size.toPx(), this.size.minDimension) / 2f
+            drawCircle(color.copy(alpha = alpha1.value), radius = maxRadius * scale1.value)
+            drawCircle(color.copy(alpha = alpha2.value), radius = maxRadius * scale2.value)
+        }
+    )
 }
 
 @Composable
@@ -210,7 +201,7 @@ private fun PulseSpinner(
     val delayBetweenDotsMillis = 160
     val transition = rememberInfiniteTransition(label = "pulseSpinner")
 
-    val scale1 by transition.animateFloatPhased(
+    val scale1 = transition.animateFloatPhased(
         initialValue = 0f,
         targetValue = 1f,
         durationMillis = durationMillis / 2,
@@ -218,7 +209,7 @@ private fun PulseSpinner(
         easing = EaseInOut,
         label = "pulseScale1"
     )
-    val scale2 by transition.animateFloatPhased(
+    val scale2 = transition.animateFloatPhased(
         initialValue = 0f,
         targetValue = 1f,
         durationMillis = durationMillis / 2,
@@ -226,7 +217,7 @@ private fun PulseSpinner(
         easing = EaseInOut,
         label = "pulseScale2"
     )
-    val scale3 by transition.animateFloatPhased(
+    val scale3 = transition.animateFloatPhased(
         initialValue = 0f,
         targetValue = 1f,
         durationMillis = durationMillis / 2,
@@ -243,23 +234,21 @@ private fun PulseSpinner(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PulseDot(boxSize = dotSize, scale = scale1, color = color)
+        PulseDot(boxSize = dotSize, scale = { scale1.value }, color = color)
         Spacer(modifier = Modifier.width(gap))
-        PulseDot(boxSize = dotSize, scale = scale2, color = color)
+        PulseDot(boxSize = dotSize, scale = { scale2.value }, color = color)
         Spacer(modifier = Modifier.width(gap))
-        PulseDot(boxSize = dotSize, scale = scale3, color = color)
+        PulseDot(boxSize = dotSize, scale = { scale3.value }, color = color)
     }
 }
 
 @Composable
-private fun PulseDot(boxSize: Dp, scale: Float, color: Color) {
-    Box(modifier = Modifier.size(boxSize), contentAlignment = Alignment.Center) {
-        Surface(
-            modifier = Modifier.size(boxSize * scale),
-            shape = CircleShape,
-            color = color
-        ) {}
-    }
+private fun PulseDot(boxSize: Dp, scale: () -> Float, color: Color) {
+    Box(
+        modifier = Modifier.size(boxSize).drawBehind {
+            drawCircle(color, radius = size.minDimension / 2f * scale())
+        }
+    )
 }
 
 @Composable

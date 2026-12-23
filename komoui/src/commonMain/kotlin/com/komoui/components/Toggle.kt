@@ -2,7 +2,6 @@ package com.komoui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.komoui.themes.komoTypography
 import com.komoui.themes.radius
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBackground
 import com.komoui.utils.komoToggleable
 
 /** Visual style of a [Toggle]. */
@@ -127,7 +128,7 @@ internal fun ToggleButton(
     // Idle is the hover color at alpha 0, not Color.Transparent: animateColorAsState interpolates
     // in Oklab without premultiplying, so fading to/from transparent black flashes dark mid-way.
     // Touch press feedback comes from the ripple; tinting it too added a muted step before accent.
-    val background by animateColorAsState(
+    val background = animateColorAsState(
         targetValue = when {
             pressed -> styles.accent
             hovered -> styles.muted
@@ -148,7 +149,7 @@ internal fun ToggleButton(
             .height(size.height)
             .widthIn(min = size.height)
             .clip(shape)
-            .background(background)
+            .animatedBackground(RectangleShape) { background.value }
             .then(
                 if (variant == ToggleVariant.Outline) Modifier.border(1.dp, styles.input, shape)
                 else Modifier

@@ -1,10 +1,9 @@
 package com.komoui.utils
 
-import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.YearMonth
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
@@ -35,10 +34,7 @@ fun YearMonth.Companion.now(): YearMonth {
     )
 }
 
-fun YearMonth.plusMonths(months: Int): YearMonth {
-    val date = LocalDate(year, month, 1.coerceIn(1, 28))
-    return YearMonth(date.year, date.month)
-}
+fun YearMonth.plusMonths(months: Int): YearMonth = plus(months, DateTimeUnit.MONTH)
 
 fun YearMonth.minusMonths(months: Int): YearMonth {
     return plusMonths(-months)
@@ -48,11 +44,7 @@ fun YearMonth.withYear(year: Int): YearMonth = YearMonth(year, month)
 fun YearMonth.withMonth(month: Int): YearMonth = YearMonth(year, month)
 
 fun YearMonth.atDay(day: Int): LocalDate = LocalDate(year, month, day)
-fun YearMonth.lengthOfMonth(): Int {
-    val date = LocalDate(year, month, 1.coerceIn(1, 28))
-    val next = date.plus(DatePeriod(months = 1))
-    return next.minus(DatePeriod(days = 1)).dayOfYear
-}
+fun YearMonth.lengthOfMonth(): Int = numberOfDays
 
 @OptIn(ExperimentalTime::class)
 fun LocalDate.Companion.now(): LocalDate {

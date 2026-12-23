@@ -30,12 +30,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,13 +54,15 @@ import com.komoui.themes.komoStrings
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
+import com.komoui.utils.animatedBackground
 import com.komoui.utils.komoSelectable
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -190,6 +194,19 @@ internal fun DayOfWeek.toSundayStartIndex(): Int = when (this) {
 internal fun calendarCellCount(leadingEmptyDays: Int, daysInMonth: Int): Int =
     ((leadingEmptyDays + daysInMonth + 6) / 7) * 7
 
+/** The dates shown for [month], Sunday first, padded to whole weeks with the neighbouring months' days. */
+internal fun calendarGridDates(month: YearMonth): List<LocalDate> {
+    val first = month.atDay(1)
+    val leading = first.dayOfWeek.toSundayStartIndex()
+    return List(calendarCellCount(leading, month.lengthOfMonth())) {
+        first.plus(it - leading, DateTimeUnit.DAY)
+    }
+}
+
+/** Index a picker list opens at: [selected], or the top when it is not in [values]. */
+internal fun <T> initialListIndex(values: List<T>, selected: T): Int =
+    values.indexOf(selected).coerceAtLeast(0)
+
 /** Whether [date] may be picked under [mode], given today's date. */
 internal fun isDateSelectable(date: LocalDate, today: LocalDate, mode: DateSelectionMode): Boolean =
     when (mode) {
@@ -299,10 +316,11 @@ fun Calendar(
     var showMonthPicker by remember { mutableStateOf(false) }
     var showYearPicker by remember { mutableStateOf(false) }
 
-    // Range selection internal state
-    var rangeStart by remember { mutableStateOf<LocalDate?>(null) }
-    var rangeEnd by remember { mutableStateOf<LocalDate?>(null) }
-    var rangeComplete by remember { mutableStateOf(false) }
+    // Range selection internal state, seeded so the first frame already shows the range
+    val initialRange = (selectionMode as? CalendarSelectionMode.Range)?.selectedRange
+    var rangeStart by remember { mutableStateOf(initialRange?.start) }
+    var rangeEnd by remember { mutableStateOf(initialRange?.end) }
+    var rangeComplete by remember { mutableStateOf(initialRange != null) }
 
     // Sync internal range state with external selectedRange
     if (selectionMode is CalendarSelectionMode.Range) {
@@ -315,6 +333,33 @@ fun Calendar(
                 rangeStart = null
                 rangeEnd = null
                 rangeComplete = false
+            }
+        }
+    }
+
+    // One instance for the life of the calendar, so a selection does not stop day cells from skipping.
+    val latestSelectionMode by rememberUpdatedState(selectionMode)
+    val latestSetMonth by rememberUpdatedState(setMonth)
+    val onDayClick = remember<(LocalDate, Boolean) -> Unit> {
+        { date, isCurrentMonth ->
+            when (val mode = latestSelectionMode) {
+                is CalendarSelectionMode.Single -> {
+                    mode.onDateSelected(date)
+                }
+                is CalendarSelectionMode.Range -> {
+                    val next = RangeSelectionState(rangeStart, rangeEnd, rangeComplete)
+                        .afterClick(date)
+                    rangeStart = next.start
+                    rangeEnd = next.end
+                    rangeComplete = next.complete
+                    if (next.complete) {
+                        mode.onRangeSelected(DateRange(next.start!!, next.end!!))
+                    }
+                }
+            }
+            // Navigate to the selected date's month if it's not current month
+            if (!isCurrentMonth) {
+                latestSetMonth(YearMonth.from(date))
             }
         }
     }
@@ -439,19 +484,9 @@ fun Calendar(
             Spacer(modifier = Modifier.height(8.dp))
 
             // --- Days Grid ---
-            val firstDayOfMonth = currentMonth.atDay(1)
-            val daysInMonth = currentMonth.lengthOfMonth()
-
-            // Calculate leading empty days using Sunday-start index
-            val leadingEmptyDays = firstDayOfMonth.dayOfWeek.toSundayStartIndex()
-
-            // Get previous month info for leading dates
-            val previousMonth = currentMonth.minusMonths(1)
-            val daysInPreviousMonth = previousMonth.lengthOfMonth()
-
-            // Calculate total cells to display (always full weeks)
-            val totalCells = calendarCellCount(leadingEmptyDays, daysInMonth)
-            val numRows = totalCells / 7
+            // Remembered so each cell keeps the same date instance while the month is unchanged.
+            val gridDates = remember(currentMonth) { calendarGridDates(currentMonth) }
+            val numRows = gridDates.size / 7
 
             val cellBgStyle = colors.dateCellBgStyle
             val cellTextStyle = colors.dateCellTextStyle
@@ -460,26 +495,8 @@ fun Calendar(
                 for (row in 0 until numRows) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (col in 0 until 7) {
-                            val cellIndex = row * 7 + col
-
-                            val (date, isCurrentMonth) = when {
-                                // Leading days from previous month
-                                cellIndex < leadingEmptyDays -> {
-                                    val dayOfMonth = daysInPreviousMonth - (leadingEmptyDays - cellIndex - 1)
-                                    Pair(previousMonth.atDay(dayOfMonth), false)
-                                }
-                                // Current month days
-                                cellIndex < leadingEmptyDays + daysInMonth -> {
-                                    val dayOfMonth = cellIndex - leadingEmptyDays + 1
-                                    Pair(currentMonth.atDay(dayOfMonth), true)
-                                }
-                                // Trailing days from next month
-                                else -> {
-                                    val dayOfMonth = cellIndex - leadingEmptyDays - daysInMonth + 1
-                                    val nextMonth = currentMonth.plusMonths(1)
-                                    Pair(nextMonth.atDay(dayOfMonth), false)
-                                }
-                            }
+                            val date = gridDates[row * 7 + col]
+                            val isCurrentMonth = date.month == currentMonth.month
 
                             // Determine selection state based on mode
                             val isSelected = when (selectionMode) {
@@ -501,9 +518,6 @@ fun Calendar(
 
                             // Logic for date clickability based on dateSelectionMode
                             val isClickable = enabled && isDateSelectable(date, today, dateSelectionMode)
-
-                            val interactionSource = remember(date) { MutableInteractionSource() }
-                            val isPressed = interactionSource.collectIsPressedAsState().value
 
                             // Determine shape based on range position
                             val shape = when {
@@ -529,10 +543,7 @@ fun Calendar(
                                 else -> RoundedCornerShape(radius.sm)
                             }
 
-                            // Hoisted out of the isPressed branch so the animation persists across
-                            // press/release and actually animates (instead of snapping and disposing).
-                            val targetBackground = when {
-                                isPressed && isClickable -> cellBgStyle.onPressed
+                            val restingBackground = when {
                                 isSelected -> cellBgStyle.selectedDate
                                 isSingleDayRange -> cellBgStyle.rangeEndpointBg
                                 isRangeStart || isRangeEnd -> cellBgStyle.rangeEndpointBg
@@ -540,17 +551,6 @@ fun Calendar(
                                 isToday && isCurrentMonth -> cellBgStyle.todayUnselectedBg
                                 else -> cellBgStyle.defaultDateCell
                             }
-                            // Avoid animateColorAsState fading through black: Color.Transparent is
-                            // (0,0,0, alpha 0), so tweening a transparent cell to a light fill (in-range
-                            // accent) passes through muddy grey. Swap a transparent target for a same-hue
-                            // zero-alpha color so transparent<->fill transitions animate alpha only.
-                            val animTarget = if (targetBackground.alpha == 0f)
-                                themeColors.accent.copy(alpha = 0f) else targetBackground
-                            val backgroundColor = animateColorAsState(
-                                targetValue = animTarget,
-                                animationSpec = tween(durationMillis = 100),
-                                label = "dayBackground"
-                            ).value
 
                             val textColor = when {
                                 isSelected -> cellTextStyle.selectedDate
@@ -583,51 +583,19 @@ fun Calendar(
                                 dayTextStyleNormal
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(shape)
-                                    .background(backgroundColor)
-                                    .komoSelectable(
-                                        selected = isSelected,
-                                        enabled = isClickable,
-                                        role = Role.Button,
-                                        shape = shape,
-                                        interactionSource = interactionSource,
-                                        onClick = {
-                                        when (selectionMode) {
-                                            is CalendarSelectionMode.Single -> {
-                                                selectionMode.onDateSelected(date)
-                                            }
-                                            is CalendarSelectionMode.Range -> {
-                                                val next = RangeSelectionState(rangeStart, rangeEnd, rangeComplete)
-                                                    .afterClick(date)
-                                                rangeStart = next.start
-                                                rangeEnd = next.end
-                                                rangeComplete = next.complete
-                                                if (next.complete) {
-                                                    selectionMode.onRangeSelected(
-                                                        DateRange(next.start!!, next.end!!)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        // Navigate to the selected date's month if it's not current month
-                                        if (!isCurrentMonth) {
-                                            setMonth(YearMonth.from(date))
-                                        }
-                                        },
-                                    )
-                                    .semantics { contentDescription = date.toString() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = date.day.toString(),
-                                    style = textStyle,
-                                    color = textColor
-                                )
-                            }
+                            CalendarDayCell(
+                                date = date,
+                                isCurrentMonth = isCurrentMonth,
+                                isSelected = isSelected,
+                                isClickable = isClickable,
+                                backgroundColor = restingBackground,
+                                pressedColor = cellBgStyle.onPressed,
+                                textColor = textColor,
+                                textStyle = textStyle,
+                                shape = shape,
+                                onClick = onDayClick,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -662,6 +630,61 @@ fun Calendar(
     }
 }
 
+/** One day of the grid. Press and animation state live here so they do not recompose the calendar. */
+@Composable
+private fun CalendarDayCell(
+    date: LocalDate,
+    isCurrentMonth: Boolean,
+    isSelected: Boolean,
+    isClickable: Boolean,
+    backgroundColor: Color,
+    pressedColor: Color,
+    textColor: Color,
+    textStyle: TextStyle,
+    shape: RoundedCornerShape,
+    onClick: (LocalDate, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember(date) { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val targetBackground = if (isPressed && isClickable) pressedColor else backgroundColor
+    // Avoid animateColorAsState fading through black: Color.Transparent is
+    // (0,0,0, alpha 0), so tweening a transparent cell to a light fill (in-range
+    // accent) passes through muddy grey. Swap a transparent target for a same-hue
+    // zero-alpha color so transparent<->fill transitions animate alpha only.
+    val animTarget = if (targetBackground.alpha == 0f)
+        MaterialTheme.styles.accent.copy(alpha = 0f) else targetBackground
+    val animatedColor = animateColorAsState(
+        targetValue = animTarget,
+        animationSpec = tween(durationMillis = 100),
+        label = "dayBackground"
+    )
+
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(shape)
+            .animatedBackground(RectangleShape) { animatedColor.value }
+            .komoSelectable(
+                selected = isSelected,
+                enabled = isClickable,
+                role = Role.Button,
+                shape = shape,
+                interactionSource = interactionSource,
+                onClick = { onClick(date, isCurrentMonth) },
+            )
+            .semantics { contentDescription = date.toString() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = date.day.toString(),
+            style = textStyle,
+            color = textColor
+        )
+    }
+}
+
 /**
  * Dialog for selecting a month.
  */
@@ -685,18 +708,11 @@ private fun MonthPickerDialog(
                 .height(300.dp)
         ) {
             val months = remember { Month.entries }
-            val listState = rememberLazyListState()
-
-            // Scroll to current month on initial composition
-            LaunchedEffect(Unit) {
-                val initialIndex = months.indexOf(currentMonth)
-                if (initialIndex != -1) {
-                    val itemHeightPx = with(density) { 44.dp.toPx() }
-                    val containerHeightPx = with(density) { 300.dp.toPx() }
-                    val offsetToCenter = (itemHeightPx / 2f) - (containerHeightPx / 2f)
-                    listState.scrollToItem(initialIndex, offsetToCenter.roundToInt())
-                }
-            }
+            // A negative offset opens the list with the current month about in the middle.
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = initialListIndex(months, currentMonth),
+                initialFirstVisibleItemScrollOffset = with(density) { ((44.dp - 300.dp) / 2).roundToPx() },
+            )
 
             LazyColumn(
                 state = listState,
@@ -758,18 +774,11 @@ private fun YearPickerDialog(
                     .toLocalDateTime(TimeZone.currentSystemDefault()).date.year
                 (1970..now + 5).toList()
             }
-            val listState = rememberLazyListState()
-
-            // Scroll to current year on initial composition
-            LaunchedEffect(Unit) {
-                val initialIndex = years.indexOf(currentYear)
-                if (initialIndex != -1) {
-                    val itemHeightPx = with(density) { 44.dp.toPx() }
-                    val containerHeightPx = with(density) { 300.dp.toPx() }
-                    val offsetToCenter = (itemHeightPx / 2f) - (containerHeightPx / 2f)
-                    listState.scrollToItem(initialIndex, offsetToCenter.roundToInt())
-                }
-            }
+            // A negative offset opens the list with the current year about in the middle.
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = initialListIndex(years, currentYear),
+                initialFirstVisibleItemScrollOffset = with(density) { ((44.dp - 300.dp) / 2).roundToPx() },
+            )
 
             LazyColumn(
                 state = listState,

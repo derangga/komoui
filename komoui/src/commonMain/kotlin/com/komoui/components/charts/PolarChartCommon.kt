@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,9 +23,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -99,15 +98,18 @@ internal fun polarTooltipOrigin(
     return Offset(x, y)
 }
 
-/** Places a tooltip next to [anchor] (in this node's parent coordinates) via [polarTooltipOrigin]; fills the parent's bounds. */
-internal fun Modifier.polarTooltipPlacement(anchor: Offset, gapPx: Float): Modifier = layout { measurable, constraints ->
+/**
+ * Places a tooltip next to [anchor] via [polarTooltipOrigin]; fills the parent's bounds. [anchor] gets the
+ * chart's size (the incoming max size) at layout time, so the parent must have a fixed one; null hides it.
+ */
+internal fun Modifier.polarTooltipPlacement(gapPx: Float, anchor: (Size) -> Offset?): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-    val origin = polarTooltipOrigin(
-        anchor, placeable.width.toFloat(), placeable.height.toFloat(),
-        constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), gapPx,
-    )
+    val bounds = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+    val origin = anchor(bounds)?.let {
+        polarTooltipOrigin(it, placeable.width.toFloat(), placeable.height.toFloat(), bounds.width, bounds.height, gapPx)
+    }
     layout(constraints.maxWidth, constraints.maxHeight) {
-        placeable.place(origin.x.roundToInt(), origin.y.roundToInt())
+        if (origin != null) placeable.place(origin.x.roundToInt(), origin.y.roundToInt())
     }
 }
 
@@ -206,12 +208,28 @@ internal fun rememberPolarIntro(animate: Boolean, hasData: Boolean): Animatable<
 /** [this] without [key] when present, else with it. */
 internal fun Set<String>.toggled(key: String): Set<String> = if (key in this) this - key else this + key
 
-/** Hosts [content] in a [holeRadiusPx]-wide circle box in the middle of the chart; nothing without content or a hole. */
+/**
+ * Hosts [content] in a square as wide as the hole, in the middle of the chart; shows nothing without content
+ * or a hole. [holeRadius] gets the chart's size (the incoming max size) at layout time, so the content is
+ * composed with the chart and not a frame later.
+ */
 @Composable
-internal fun PolarCenterContent(holeRadiusPx: Float, content: (@Composable BoxScope.() -> Unit)?) {
-    if (content == null || holeRadiusPx <= 0f) return
-    val holeDp = with(LocalDensity.current) { (holeRadiusPx * 2f).toDp() }
-    Box(modifier = Modifier.size(holeDp), contentAlignment = Alignment.Center, content = content)
+internal fun PolarCenterContent(holeRadius: (Size) -> Float, content: (@Composable BoxScope.() -> Unit)?) {
+    if (content == null) return
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val chartSize = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            val side = (holeRadius(chartSize) * 2f).roundToInt()
+            if (side > 0) {
+                val placeable = measurable.measure(Constraints.fixed(side, side))
+                layout(side, side) { placeable.place(0, 0) }
+            } else {
+                layout(0, 0) {}
+            }
+        },
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
 }
 
 /**

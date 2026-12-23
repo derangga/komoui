@@ -19,15 +19,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
@@ -90,83 +91,85 @@ fun Accordion(
 
     Column(modifier = modifier.fillMaxWidth()) {
         items.forEach { item ->
-            val isExpanded = expandedItems.contains(item.id)
-            val rotation by animateFloatAsState(
-                targetValue = if (isExpanded) 180f else 0f,
-                animationSpec = tween(300), label = "chevronRotation"
-            )
+            key(item.id) {
+                val isExpanded = expandedItems.contains(item.id)
+                val rotation = animateFloatAsState(
+                    targetValue = if (isExpanded) 180f else 0f,
+                    animationSpec = tween(300), label = "chevronRotation"
+                )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        val strokeWidth = 1.dp.toPx()
-                        drawLine(
-                            color = styles.border,
-                            start = Offset(0f, size.height - strokeWidth / 2),
-                            end = Offset(size.width, size.height - strokeWidth / 2),
-                            strokeWidth = strokeWidth
-                        )
-                    }
-            ) {
-                // Accordion Trigger (Header)
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .komoClickable(
-                            role = Role.Button,
-                            stateDescription = if (isExpanded) "Expanded" else "Collapsed",
-                            onClick = {
-                                val next = if (singleItemExpand) {
-                                    if (isExpanded) emptySet() else setOf(item.id)
-                                } else {
-                                    if (isExpanded) expandedItems - item.id else expandedItems + item.id
-                                }
-                                setOpen(next)
-                            },
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .drawBehind {
+                            val strokeWidth = 1.dp.toPx()
+                            drawLine(
+                                color = styles.border,
+                                start = Offset(0f, size.height - strokeWidth / 2),
+                                end = Offset(size.width, size.height - strokeWidth / 2),
+                                strokeWidth = strokeWidth
+                            )
+                        }
                 ) {
-                    // Header content
-                    ProvideTextStyle(
-                        value = MaterialTheme.komoTypography.titleMedium.copy(
-                            color = styles.foreground
-                        )
-                    ) {
-                        item.header()
-                    }
-
-                    Icon(
-                        imageVector = chevron,
-                        // Decorative: the header row already announces expanded/collapsed state.
-                        contentDescription = null,
-                        tint = styles.foreground,
-                        modifier = Modifier
-                            .rotate(rotation)
-                            .width(24.dp)
-                            .height(24.dp)
-                    )
-                }
-
-                // Accordion Content
-                AnimatedVisibility(
-                    visible = isExpanded,
-                    enter = fadeIn(animationSpec = tween(300)) + expandVertically(animationSpec = tween(300)),
-                    exit = fadeOut(animationSpec = tween(300)) + shrinkVertically(animationSpec = tween(300))
-                ) {
-                    Column(
+                    // Accordion Trigger (Header)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            .komoClickable(
+                                role = Role.Button,
+                                stateDescription = if (isExpanded) "Expanded" else "Collapsed",
+                                onClick = {
+                                    val next = if (singleItemExpand) {
+                                        if (isExpanded) emptySet() else setOf(item.id)
+                                    } else {
+                                        if (isExpanded) expandedItems - item.id else expandedItems + item.id
+                                    }
+                                    setOpen(next)
+                                },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        // Header content
                         ProvideTextStyle(
-                            value = MaterialTheme.komoTypography.body.copy(
+                            value = MaterialTheme.komoTypography.titleMedium.copy(
                                 color = styles.foreground
                             )
                         ) {
-                            item.content()
+                            item.header()
+                        }
+
+                        Icon(
+                            imageVector = chevron,
+                            // Decorative: the header row already announces expanded/collapsed state.
+                            contentDescription = null,
+                            tint = styles.foreground,
+                            modifier = Modifier
+                                .graphicsLayer { rotationZ = rotation.value }
+                                .width(24.dp)
+                                .height(24.dp)
+                        )
+                    }
+
+                    // Accordion Content
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        enter = fadeIn(animationSpec = tween(300)) + expandVertically(animationSpec = tween(300)),
+                        exit = fadeOut(animationSpec = tween(300)) + shrinkVertically(animationSpec = tween(300))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                        ) {
+                            ProvideTextStyle(
+                                value = MaterialTheme.komoTypography.body.copy(
+                                    color = styles.foreground
+                                )
+                            ) {
+                                item.content()
+                            }
                         }
                     }
                 }

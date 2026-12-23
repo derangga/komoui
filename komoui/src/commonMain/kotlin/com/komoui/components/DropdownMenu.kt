@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem as ComposeDropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.komoui.themes.radius
 import com.komoui.themes.komoTypography
 import com.komoui.themes.styles
+import com.komoui.utils.animatedBackground
 
 // --- 3. Dropdown Menu Components ---
 
@@ -102,16 +102,13 @@ fun DropdownMenuItem(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val containerColor = animateColorAsState(
-        // Transparent (not styles.background) so items match the popover container
-        // on themes where popover != background.
-        targetValue = if (isPressed) styles.accent else Color.Transparent,
+        // Clear (not styles.background) so items match the popover container on themes where
+        // popover != background. Accent at alpha 0, because Color.Transparent flashes dark mid-way.
+        targetValue = if (isPressed) styles.accent else styles.accent.copy(alpha = 0f),
         animationSpec = tween(durationMillis = 100), label = "menuItemContainerColor"
-    ).value
+    )
 
-    val contentColor = animateColorAsState(
-        targetValue = if (enabled) styles.foreground else styles.mutedForeground,
-        animationSpec = tween(durationMillis = 100), label = "menuItemContentColor"
-    ).value
+    val contentColor = if (enabled) styles.foreground else styles.mutedForeground
 
     ComposeDropdownMenuItem(
         text = {
@@ -128,7 +125,7 @@ fun DropdownMenuItem(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .background(containerColor, RoundedCornerShape(radius.sm))
+            .animatedBackground(RoundedCornerShape(radius.sm)) { containerColor.value }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         enabled = enabled,
         colors = MenuDefaults.itemColors(

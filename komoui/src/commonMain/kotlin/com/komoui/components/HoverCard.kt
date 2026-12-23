@@ -74,13 +74,16 @@ fun HoverCard(
     var longPressed by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(triggerHovered, cardHovered, longPressed, openDelayMillis, closeDelayMillis) {
-        if (triggerHovered || cardHovered || longPressed) {
-            if (!visible && !longPressed) delay(openDelayMillis)
-            visible = true
-        } else if (visible) {
-            delay(closeDelayMillis)
-            visible = false
+    // Composed only when there is work. `visible` keeps it alive through the close delay.
+    if (triggerHovered || cardHovered || longPressed || visible) {
+        LaunchedEffect(triggerHovered, cardHovered, longPressed, openDelayMillis, closeDelayMillis) {
+            if (triggerHovered || cardHovered || longPressed) {
+                if (!visible && !longPressed) delay(openDelayMillis)
+                visible = true
+            } else if (visible) {
+                delay(closeDelayMillis)
+                visible = false
+            }
         }
     }
 

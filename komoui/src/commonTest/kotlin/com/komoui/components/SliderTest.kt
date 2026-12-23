@@ -1,5 +1,7 @@
 package com.komoui.components
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,5 +32,18 @@ class SliderTest {
     fun emptyRangeGivesZeroInsteadOfNaN() {
         assertEquals(0f, sliderActiveFraction(5f, 5f..5f))
         assertEquals(0f, sliderActiveFraction(7f, 5f..5f))
+    }
+
+    @Test
+    fun activeTrackGrowsFromTheStartSide() {
+        val track = Size(200f, 8f)
+        assertEquals(Rect(0f, 0f, 50f, 8f), sliderActiveRect(track, 0.25f, isRtl = false))
+        assertEquals(Rect(150f, 0f, 200f, 8f), sliderActiveRect(track, 0.25f, isRtl = true))
+    }
+
+    @Test
+    fun activeTrackIsRoundedToWholePixels() {
+        assertEquals(Rect(0f, 0f, 3f, 8f), sliderActiveRect(Size(10f, 8f), 0.26f, isRtl = false))
+        assertEquals(Rect(7f, 0f, 10f, 8f), sliderActiveRect(Size(10f, 8f), 0.26f, isRtl = true))
     }
 }
