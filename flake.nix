@@ -31,6 +31,9 @@
           shellHook = ''
             export JAVA_HOME="${jdk.home}"
 
+            # mkShell points these at a nix Apple SDK that has no iOS simulator. Use the system Xcode.
+            unset DEVELOPER_DIR SDKROOT
+
             # Auto-detect Android SDK installed by Android Studio (macOS default).
             if [ -z "$ANDROID_HOME" ] && [ -d "$HOME/Library/Android/sdk" ]; then
               export ANDROID_HOME="$HOME/Library/Android/sdk"
