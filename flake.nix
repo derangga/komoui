@@ -39,8 +39,13 @@
         # A script, not an alias, so it also works with `nix develop -c` and in fish.
         apksimDemo = pkgs.writeShellScriptBin "apksim-demo" ''
           cd "$(git rev-parse --show-toplevel)" || exit 1
-          exec ${apksim}/bin/apksim --window front --float-on-top --nav-bar buttons --adb emulator "$@" \
-            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          # Android Studio's Run builds into intermediates and deletes the copy in outputs, so take the newest.
+          apk=$(ls -t androidApp/build/{outputs,intermediates}/apk/debug/androidApp-debug.apk 2>/dev/null | head -1)
+          if [ -z "$apk" ]; then
+            echo "No debug APK yet. Run ./gradlew :androidApp:assembleDebug first." >&2
+            exit 1
+          fi
+          exec ${apksim}/bin/apksim --window front --float-on-top --nav-bar buttons --adb emulator "$@" "$apk"
         '';
         apksimDemoTablet = pkgs.writeShellScriptBin "apksim-demo-tablet" ''
           exec ${apksimDemo}/bin/apksim-demo --device tablet "$@"
