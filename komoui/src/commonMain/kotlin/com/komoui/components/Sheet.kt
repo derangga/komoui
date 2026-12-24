@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,89 +109,91 @@ fun Sheet(
             onDismissRequest = onDismissRequest,
             properties = sheetDialogProperties(shouldDismissOnBackPress) // outside taps go to our scrim
         ) {
-            ClearPlatformDialogScrim()
-            val noRipple = remember { MutableInteractionSource() }
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                AnimatedVisibility(
-                    visibleState = visibleState,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
-                            .clickable(
-                                interactionSource = noRipple,
-                                indication = null,
-                                onClick = onDismissRequest
-                            )
-                    )
-                }
-
-                val isSide = side == SheetSide.Left || side == SheetSide.Right
-                val panelSize = if (isSide) {
-                    Modifier.width((maxWidth * SheetWidthFraction).coerceAtMost(SheetMaxWidth)).fillMaxHeight()
-                } else {
-                    Modifier.fillMaxWidth()
-                }
-
-                AnimatedVisibility(
-                    visibleState = visibleState,
-                    modifier = Modifier.align(sheetAlignment(side)),
-                    enter = sheetEnter(side),
-                    exit = sheetExit(side)
-                ) {
-                    Column(
-                        modifier = modifier
-                            .semantics { paneTitle = paneName }
-                            .then(panelSize)
-                            .background(styles.background)
-                            .innerEdgeBorder(side, styles.border)
-                            // Swallow taps so they don't reach the scrim behind the panel.
-                            .clickable(interactionSource = noRipple, indication = null) {}
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(sheetInsetSides(side)))
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
+            CompositionLocalProvider(LocalFieldState provides null) {
+                ClearPlatformDialogScrim()
+                val noRipple = remember { MutableInteractionSource() }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = fadeIn(),
+                        exit = fadeOut()
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                ProvideTextStyle(
-                                    MaterialTheme.komoTypography.titleLarge.copy(color = styles.foreground)
-                                ) { title() }
-                                ProvideTextStyle(
-                                    MaterialTheme.komoTypography.body.copy(color = styles.mutedForeground)
-                                ) { description() }
-                            }
-                            if (showCloseButton) {
-                                IconButton(onClick = onDismissRequest, size = ButtonSize.IconSm) {
-                                    Icon(
-                                        imageVector = KomoIcons.Close,
-                                        contentDescription = MaterialTheme.komoStrings.close,
-                                        tint = styles.mutedForeground
-                                    )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
+                                .clickable(
+                                    interactionSource = noRipple,
+                                    indication = null,
+                                    onClick = onDismissRequest
+                                )
+                        )
+                    }
+
+                    val isSide = side == SheetSide.Left || side == SheetSide.Right
+                    val panelSize = if (isSide) {
+                        Modifier.width((maxWidth * SheetWidthFraction).coerceAtMost(SheetMaxWidth)).fillMaxHeight()
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        modifier = Modifier.align(sheetAlignment(side)),
+                        enter = sheetEnter(side),
+                        exit = sheetExit(side)
+                    ) {
+                        Column(
+                            modifier = modifier
+                                .semantics { paneTitle = paneName }
+                                .then(panelSize)
+                                .background(styles.background)
+                                .innerEdgeBorder(side, styles.border)
+                                // Swallow taps so they don't reach the scrim behind the panel.
+                                .clickable(interactionSource = noRipple, indication = null) {}
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(sheetInsetSides(side)))
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ProvideTextStyle(
+                                        MaterialTheme.komoTypography.titleLarge.copy(color = styles.foreground)
+                                    ) { title() }
+                                    ProvideTextStyle(
+                                        MaterialTheme.komoTypography.body.copy(color = styles.mutedForeground)
+                                    ) { description() }
+                                }
+                                if (showCloseButton) {
+                                    IconButton(onClick = onDismissRequest, size = ButtonSize.IconSm) {
+                                        Icon(
+                                            imageVector = KomoIcons.Close,
+                                            contentDescription = MaterialTheme.komoStrings.close,
+                                            tint = styles.mutedForeground
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        Column(
-                            modifier = Modifier
-                                .weight(1f, fill = isSide)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
-                            content = content
-                        )
-
-                        footer?.let {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
-                                content = it
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f, fill = isSide)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                content = content
                             )
+
+                            footer?.let {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    content = it
+                                )
+                            }
                         }
                     }
                 }

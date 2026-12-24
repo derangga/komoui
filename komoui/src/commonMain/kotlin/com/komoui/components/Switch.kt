@@ -44,6 +44,7 @@ fun Switch(
     enabled: Boolean = true,
     colors: SwitchStyle = SwitchDefaults.colors()
 ) {
+    val enabled = fieldEnabled(enabled)
     val density = LocalDensity.current
 
     val switchWidth = 40.dp

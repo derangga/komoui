@@ -48,10 +48,18 @@ class CalendarTest {
 
     @Test
     fun sundayStartIndex() {
-        assertEquals(0, DayOfWeek.SUNDAY.toSundayStartIndex())
-        assertEquals(1, DayOfWeek.MONDAY.toSundayStartIndex())
-        assertEquals(6, DayOfWeek.SATURDAY.toSundayStartIndex())
-        assertEquals((0..6).toList(), DayOfWeek.entries.map { it.toSundayStartIndex() }.sorted())
+        assertEquals(0, DayOfWeek.SUNDAY.indexInWeek(DayOfWeek.SUNDAY))
+        assertEquals(1, DayOfWeek.MONDAY.indexInWeek(DayOfWeek.SUNDAY))
+        assertEquals(6, DayOfWeek.SATURDAY.indexInWeek(DayOfWeek.SUNDAY))
+    }
+
+    @Test
+    fun everyStartDayPutsEachDateInItsWeekdayColumn() {
+        for (first in DayOfWeek.entries) {
+            val dates = calendarGridDates(YearMonth(2024, Month.MARCH), first)
+            assertEquals(0, dates.size % 7)
+            dates.forEachIndexed { i, date -> assertEquals(i % 7, date.dayOfWeek.indexInWeek(first)) }
+        }
     }
 
     // --- month navigation ---
@@ -86,7 +94,7 @@ class CalendarTest {
     // --- grid shape ---
 
     private fun cells(ym: YearMonth): Int =
-        calendarCellCount(ym.atDay(1).dayOfWeek.toSundayStartIndex(), ym.lengthOfMonth())
+        calendarCellCount(ym.atDay(1).dayOfWeek.indexInWeek(DayOfWeek.SUNDAY), ym.lengthOfMonth())
 
     @Test
     fun cellCountIsAlwaysWholeWeeks() {
@@ -131,6 +139,32 @@ class CalendarTest {
         // Jan 2023 starts on a Sunday; Dec 2024 ends mid-week and pads into 2025.
         assertEquals(d(2023, 1, 1), calendarGridDates(YearMonth(2023, Month.JANUARY)).first())
         assertEquals(d(2025, 1, 4), calendarGridDates(YearMonth(2024, Month.DECEMBER)).last())
+    }
+
+    @Test
+    fun mondayAndSaturdayStartsShiftLeadingDays() {
+        val march = YearMonth(2024, Month.MARCH) // starts on a Friday
+
+        assertEquals(4, DayOfWeek.FRIDAY.indexInWeek(DayOfWeek.MONDAY))
+        val monday = calendarGridDates(march, DayOfWeek.MONDAY)
+        assertEquals(35, monday.size)
+        assertEquals(d(2024, 2, 26), monday.first())
+
+        assertEquals(6, DayOfWeek.FRIDAY.indexInWeek(DayOfWeek.SATURDAY))
+        val saturday = calendarGridDates(march, DayOfWeek.SATURDAY)
+        assertEquals(42, saturday.size)
+        assertEquals(d(2024, 2, 24), saturday.first())
+    }
+
+    @Test
+    fun monthStartingOnTheFirstDayOfWeekHasNoLeadingDays() {
+        // Jun 2026 starts on a Monday, Aug 2026 on a Saturday.
+        val june = calendarGridDates(YearMonth(2026, Month.JUNE), DayOfWeek.MONDAY)
+        assertEquals(d(2026, 6, 1), june.first())
+        assertEquals(35, june.size)
+        val august = calendarGridDates(YearMonth(2026, Month.AUGUST), DayOfWeek.SATURDAY)
+        assertEquals(d(2026, 8, 1), august.first())
+        assertEquals(35, august.size)
     }
 
     // --- picker lists ---
@@ -250,6 +284,22 @@ class CalendarTest {
         assertEquals(RangeBandEnds(true, false), band(11, rowStart = true))
         assertEquals(RangeBandEnds(false, true), band(17, rowEnd = true))
         assertNull(band(18))
+    }
+
+    @Test
+    fun rangeBandWrapsAtMondayStartRowEdges() {
+        val band = calendarGridDates(YearMonth(2026, Month.JANUARY), DayOfWeek.MONDAY).chunked(7)
+            .flatMap { week ->
+                week.map { date ->
+                    date to rangeBandEnds(
+                        date, d(2026, 1, 6), d(2026, 1, 17), date == week.first(), date == week.last()
+                    )
+                }
+            }.toMap()
+
+        assertEquals(RangeBandEnds(false, false), band[d(2026, 1, 10)]) // Saturday, mid-row
+        assertEquals(RangeBandEnds(false, true), band[d(2026, 1, 11)]) // Sunday ends the row
+        assertEquals(RangeBandEnds(true, false), band[d(2026, 1, 12)]) // Monday starts it
     }
 
     @Test

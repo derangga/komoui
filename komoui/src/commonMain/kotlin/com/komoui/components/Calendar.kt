@@ -182,27 +182,17 @@ internal fun Month.length(isLeapYear: Boolean): Int {
     }
 }
 
-/**
- * Converts a [DayOfWeek] to a Sunday-start index (Sunday=0, Monday=1, ..., Saturday=6).
- */
-internal fun DayOfWeek.toSundayStartIndex(): Int = when (this) {
-    DayOfWeek.SUNDAY -> 0
-    DayOfWeek.MONDAY -> 1
-    DayOfWeek.TUESDAY -> 2
-    DayOfWeek.WEDNESDAY -> 3
-    DayOfWeek.THURSDAY -> 4
-    DayOfWeek.FRIDAY -> 5
-    DayOfWeek.SATURDAY -> 6
-}
+/** Column of this day in a week that starts on [firstDayOfWeek] (0..6). */
+internal fun DayOfWeek.indexInWeek(firstDayOfWeek: DayOfWeek): Int = (ordinal - firstDayOfWeek.ordinal + 7) % 7
 
 /** Number of grid cells for a month: leading blanks plus days, rounded up to whole weeks. */
 internal fun calendarCellCount(leadingEmptyDays: Int, daysInMonth: Int): Int =
     ((leadingEmptyDays + daysInMonth + 6) / 7) * 7
 
-/** The dates shown for [month], Sunday first, padded to whole weeks with the neighbouring months' days. */
-internal fun calendarGridDates(month: YearMonth): List<LocalDate> {
+/** The dates shown for [month], padded to whole weeks with the neighbouring months' days. */
+internal fun calendarGridDates(month: YearMonth, firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY): List<LocalDate> {
     val first = month.atDay(1)
-    val leading = first.dayOfWeek.toSundayStartIndex()
+    val leading = first.dayOfWeek.indexInWeek(firstDayOfWeek)
     return List(calendarCellCount(leading, month.lengthOfMonth())) {
         first.plus(it - leading, DateTimeUnit.DAY)
     }
@@ -291,6 +281,7 @@ internal fun rangeBandEnds(
  * @param onMonthChange Called when the displayed month changes (via arrows, pickers, or cross-month day taps).
  * @param dateSelectionMode Defines which dates are clickable (All, PastOrToday, FutureOrToday).
  * @param colors [CalendarStyle] that will be used to resolve the colors used for this calendar in
+ * @param firstDayOfWeek The day each week row starts on. Defaults to Sunday.
  */
 @Composable
 fun Calendar(
@@ -302,7 +293,8 @@ fun Calendar(
     onMonthChange: ((YearMonth) -> Unit)? = null,
     enabled: Boolean = true,
     dateSelectionMode: DateSelectionMode = DateSelectionMode.All,
-    colors: CalendarStyle = CalendarDefaults.colors()
+    colors: CalendarStyle = CalendarDefaults.colors(),
+    firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY
 ) {
     Calendar(
         modifier = modifier,
@@ -315,7 +307,8 @@ fun Calendar(
         onMonthChange = onMonthChange,
         enabled = enabled,
         dateSelectionMode = dateSelectionMode,
-        colors = colors
+        colors = colors,
+        firstDayOfWeek = firstDayOfWeek
     )
 }
 
@@ -335,6 +328,7 @@ fun Calendar(
  * @param onMonthChange Called when the displayed month changes (via arrows, pickers, or cross-month day taps).
  * @param dateSelectionMode Defines which dates are clickable (All, PastOrToday, FutureOrToday).
  * @param colors [CalendarStyle] that will be used to resolve the colors used for this calendar in
+ * @param firstDayOfWeek The day each week row starts on. Defaults to Sunday.
  */
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -346,7 +340,8 @@ fun Calendar(
     onMonthChange: ((YearMonth) -> Unit)? = null,
     enabled: Boolean = true,
     dateSelectionMode: DateSelectionMode = DateSelectionMode.All,
-    colors: CalendarStyle = CalendarDefaults.colors()
+    colors: CalendarStyle = CalendarDefaults.colors(),
+    firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY
 ) {
     val themeColors = MaterialTheme.styles
     val radius = MaterialTheme.radius
@@ -415,17 +410,9 @@ fun Calendar(
         }
     }
 
-    // Weekday names (e.g., "Sun", "Mon")
-    val weekdays = remember(strings) {
-        listOf(
-            DayOfWeek.SUNDAY,
-            DayOfWeek.MONDAY,
-            DayOfWeek.TUESDAY,
-            DayOfWeek.WEDNESDAY,
-            DayOfWeek.THURSDAY,
-            DayOfWeek.FRIDAY,
-            DayOfWeek.SATURDAY
-        ).map { strings.weekdayNamesShort[it.ordinal] }
+    // Weekday names (e.g., "Sun", "Mon"), in column order
+    val weekdays = remember(strings, firstDayOfWeek) {
+        List(7) { strings.weekdayNamesShort[(firstDayOfWeek.ordinal + it) % 7] }
     }
 
     val previousButton = @Composable {
@@ -453,6 +440,7 @@ fun Calendar(
             month = gridMonth,
             visibleMonths = visibleMonths,
             weekdays = weekdays,
+            firstDayOfWeek = firstDayOfWeek,
             weekSpacing = weekSpacing,
             selectedDate = (selectionMode as? CalendarSelectionMode.Single)?.selectedDate,
             rangeStart = if (isRange) rangeStart else null,
@@ -625,6 +613,7 @@ private fun CalendarMonthGrid(
     month: YearMonth,
     visibleMonths: List<YearMonth>,
     weekdays: List<String>,
+    firstDayOfWeek: DayOfWeek,
     weekSpacing: Dp,
     selectedDate: LocalDate?,
     rangeStart: LocalDate?,
@@ -641,7 +630,7 @@ private fun CalendarMonthGrid(
     val cellBgStyle = colors.dateCellBgStyle
     val cellTextStyle = colors.dateCellTextStyle
     // Remembered so each cell keeps the same date instance while the month is unchanged.
-    val weeks = remember(month) { calendarGridDates(month).chunked(7) }
+    val weeks = remember(month, firstDayOfWeek) { calendarGridDates(month, firstDayOfWeek).chunked(7) }
 
     Column {
         Row(modifier = Modifier.fillMaxWidth()) {

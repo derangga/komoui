@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardActions
@@ -113,6 +114,10 @@ fun Input(
     colors: InputStyle = InputDefaults.colors(),
     textObfuscationMode: TextObfuscationMode? = null
 ) {
+    val field = LocalFieldState.current
+    val enabled = fieldEnabled(enabled)
+    val isError = isError || field?.error != null
+    val label = field?.label?.takeUnless { modifier.setsContentDescription() }
     val themeColors = MaterialTheme.styles
     val radius = MaterialTheme.radius
     val currentInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
@@ -156,12 +161,13 @@ fun Input(
 
     val synced = rememberSyncedTextFieldState(value, onValueChange)
     val onKeyboardAction = keyboardActionHandler(keyboardActions, keyboardOptions.imeAction)
-    val invalidInput = MaterialTheme.komoStrings.invalidInput
+    val errorMessage = field?.error ?: MaterialTheme.komoStrings.invalidInput
     val fieldModifier = Modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = KomoFieldDefaults.Height)
         // Expose the error state to screen readers (visual-only border color otherwise).
-        .then(if (isError) Modifier.semantics { error(invalidInput) } else Modifier)
+        .then(if (isError) Modifier.semantics { error(errorMessage) } else Modifier)
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(borderStyle)
     val textStyle = MaterialTheme.komoTypography.body.copy(color = textColor)

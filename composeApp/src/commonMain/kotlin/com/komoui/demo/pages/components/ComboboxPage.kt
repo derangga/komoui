@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,14 @@ import com.komoui.components.ComboBox
 import com.komoui.themes.styles
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.coroutines.delay
+
+private data class ComboCountry(val code: String, val name: String)
+
+private val comboCountries = listOf(
+    ComboCountry("AU", "Australia"), ComboCountry("BR", "Brazil"), ComboCountry("ID", "Indonesia"),
+    ComboCountry("JP", "Japan"), ComboCountry("MY", "Malaysia"), ComboCountry("SG", "Singapore")
+)
 
 @Composable
 fun ComboBoxPage() {
@@ -105,6 +114,43 @@ fun ComboBoxPage() {
                 modifier = Modifier.width(280.dp),
                 optionEnabled = { it != "Banana" },
                 optionGroup = { if (it == "Apple" || it == "Banana") "Fruits" else "Vegetables" }
+            )
+        }
+
+        ContentPageWithTitle("4. Any type") {
+            var selected by remember { mutableStateOf<ComboCountry?>(null) }
+            ComboBox(
+                options = comboCountries,
+                selectedOption = selected,
+                onOptionSelected = { selected = it },
+                label = { "${it.name} (${it.code})" },
+                modifier = Modifier.width(280.dp),
+                placeholder = "Select a country..."
+            )
+        }
+
+        ContentPageWithTitle("5. Async search") {
+            var selected by remember { mutableStateOf<ComboCountry?>(null) }
+            var query by remember { mutableStateOf("") }
+            var results by remember { mutableStateOf(emptyList<ComboCountry>()) }
+            var loading by remember { mutableStateOf(false) }
+
+            LaunchedEffect(query) {
+                loading = true
+                delay(600) // Stands in for the debounce and the server request.
+                results = comboCountries.filter { it.name.contains(query, ignoreCase = true) }
+                loading = false
+            }
+
+            ComboBox(
+                options = results,
+                selectedOption = selected,
+                onOptionSelected = { selected = it },
+                label = { it.name },
+                modifier = Modifier.width(280.dp),
+                placeholder = "Search countries...",
+                onQueryChange = { query = it },
+                loading = loading
             )
         }
     }

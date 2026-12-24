@@ -27,6 +27,7 @@ import com.komoui.themes.styles
 import com.komoui.utils.now
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 @Composable
@@ -35,6 +36,7 @@ fun CalendarPage() {
     var customDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
     var selectedDatePast by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
     var selectedDateFuture by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var selectedDateMonday by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
     var selectedRange by remember { mutableStateOf<DateRange?>(null) }
     var selectedRangePicker by remember { mutableStateOf<DateRange?>(null) }
     var selectedRangeFuture by remember { mutableStateOf<DateRange?>(null) }
@@ -217,6 +219,21 @@ fun CalendarPage() {
                             )
                         )
                     }
+                )
+            }
+        }
+
+        ContentPageWithTitle("8. Week starting on Monday") {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Calendar(
+                    selectedDate = selectedDateMonday,
+                    onDateSelected = { date ->
+                        selectedDateMonday = date
+                    },
+                    firstDayOfWeek = DayOfWeek.MONDAY
                 )
             }
         }

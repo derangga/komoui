@@ -1,7 +1,9 @@
 package com.komoui.components
 
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -49,6 +51,15 @@ class DataTableTest {
         // pageIndex * pageSize and offset + pageSize are past Int.MAX_VALUE.
         assertEquals(emptyList(), dataTablePageItems(rows, Int.MAX_VALUE, Int.MAX_VALUE))
         assertEquals(rows, dataTablePageItems(rows, 0, Int.MAX_VALUE))
+    }
+
+    @Test
+    fun rowsOnScreenAreSlicedOnlyWithoutTotalItems() {
+        val rows = listOf(1, 2, 3, 4)
+        assertEquals(listOf(4), dataTableRowsOnScreen(rows, null, 1, 3))
+        // Server mode: the rows are the current page, cut to the page size.
+        assertEquals(listOf(1, 2, 3), dataTableRowsOnScreen(rows, 100, 2, 3))
+        assertEquals(emptyList(), dataTableRowsOnScreen(emptyList<Int>(), 100, 2, 3))
     }
 
     @Test
@@ -175,5 +186,53 @@ class DataTableTest {
         assertEquals(ToggleableState.Indeterminate, pageSelectionState(page, setOf(2, 3)))
         assertEquals(ToggleableState.On, pageSelectionState(page, setOf(1, 2, 3)))
         assertEquals(ToggleableState.Off, pageSelectionState(emptySet(), setOf(1)))
+    }
+
+    private fun weighted(vararg columns: Pair<Int, Float>) = columns.mapIndexed { index, (width, weight) ->
+        DataTableColumn<Int>("c$index", "C", width.dp, weight = weight, cell = {})
+    }
+
+    private fun widths(columns: List<DataTableColumn<Int>>, available: Dp, selection: Dp = 0.dp) =
+        dataTableColumnWidths(columns, selection, available)
+
+    @Test
+    fun spareSpaceIsSharedByWeight() {
+        assertEquals(listOf(150.dp, 250.dp), widths(weighted(100 to 1f, 100 to 3f), 400.dp))
+    }
+
+    @Test
+    fun tooLittleSpaceKeepsTheWidths() {
+        val columns = weighted(100 to 1f, 100 to 0f)
+        assertEquals(listOf(100.dp, 100.dp), widths(columns, 150.dp))
+        assertEquals(listOf(100.dp, 100.dp), widths(columns, 200.dp))
+    }
+
+    @Test
+    fun onlyWeightedColumnsGrow() {
+        assertEquals(listOf(100.dp, 300.dp, 50.dp), widths(weighted(100 to 0f, 100 to 1f, 50 to -2f), 450.dp))
+    }
+
+    @Test
+    fun zeroWeightsKeepTheWidths() {
+        assertEquals(listOf(100.dp, 80.dp), widths(weighted(100 to 0f, 80 to 0f), 500.dp))
+        assertEquals(emptyList(), widths(weighted(), 500.dp))
+    }
+
+    @Test
+    fun selectionColumnTakesItsWidthFirst() {
+        assertEquals(listOf(252.dp), widths(weighted(100 to 1f), 300.dp, selection = 48.dp))
+    }
+
+    @Test
+    fun unboundedWidthKeepsTheWidths() {
+        assertEquals(listOf(100.dp), widths(weighted(100 to 1f), Dp.Infinity))
+    }
+
+    @Test
+    fun widthsFillEveryPixel() {
+        val density = 2.625f
+        val columns = weighted(101 to 1f, 103 to 1f, 107 to 1f)
+        val widths = dataTableColumnWidths(columns, 0.dp, (1000 / density).dp, density)
+        assertEquals(1000, widths.sumOf { (it.value * density).roundToInt() })
     }
 }

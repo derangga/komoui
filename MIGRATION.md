@@ -2,18 +2,44 @@
 
 This guide covers three upgrades:
 
-- [0.5.0 to 0.5.1](#050-to-051)
+- [0.5.0 to 0.6.0](#050-to-060)
 - [0.4.1 to 0.5.0](#041-to-050)
 - [`shadcn-ui-kmp` 0.2.x to KomoUI 0.3.0](#migrating-from-shadcn-ui-kmp-to-komoui). If you still use `shadcn-ui-kmp`, follow this one first.
 
-## 0.5.0 to 0.5.1
+## 0.5.0 to 0.6.0
 
-Your source compiles without changes. Libraries that call `Select`, `ComboBox` or `KomoStrings` must be recompiled against 0.5.1, because these gained parameters.
+Your source compiles without changes, unless you pass the icons of a date picker, the `cell` of a `DataTableColumn` or the `pagination` of a `DataTable` by position inside the parentheses. Name those arguments. Libraries that call `Select`, `ComboBox`, `Calendar`, `DatePicker`, `DateRangePicker`, `DataTable` or `KomoStrings` must be recompiled against 0.6.0, because these gained parameters.
+
+**New components**
+
+`RangeSlider`, `Command` and `CommandDialog`.
+
+**Theme**
+
+- Plain Material 3 components now follow your KomoUI colors. Before, `KomoTheme` gave them the stock Material colors unless you passed your own. To keep the old look:
+
+  ```kotlin
+  KomoTheme(
+      materialLightColors = lightColorScheme(),
+      materialDarkColors = darkColorScheme(),
+  ) {
+      // screens
+  }
+  ```
+
+- For the same reason, sidebar tooltips, plain Material snackbars, and text selection handles and highlights now use your theme's colors.
+- `komoRadius(12.dp)` builds every corner size from one value. Your own `KomoRadius` objects keep working.
+
+**Forms**
+
+- The control inside a `Field` now takes the field's error, disabled state and label. You no longer need to repeat `isError` and `enabled` on it. A control that you left out of the error or disabled state on purpose now changes with the field.
+- Screen readers announce the field's own error message instead of "Invalid input". `Select`, `ComboBox`, `MultiSelect` and the date and time pickers now announce errors too.
 
 **Lists and menus**
 
 - `Select` and `ComboBox` highlight one option at a time: the selected one when the list opens, or else the first one you can pick. Arrow keys, typing and the mouse move the highlight. A selected option that is not highlighted shows only its check mark.
 - `ComboBox` now opens with the same short animation as `Select`.
+- `ComboBox` takes options of any type through `label`, and can search on a server through `onQueryChange` and `loading`.
 - `DropdownMenuItem` is also highlighted on hover and keyboard focus.
 - Cmd+B or Ctrl+B toggles the sidebar while something inside `SidebarProvider` has focus.
 
@@ -25,7 +51,13 @@ More built-in text now comes from `KomoStrings`, such as "Loading" and the defau
 
 - A `Checkbox` with `onCheckedChange = null` is display only. It no longer takes the tap or reserves a 48 dp touch target, so a clickable parent row works.
 - The `DataTable` header checkbox shows a dash when only some rows on the page are selected. Clicking it then selects the whole page.
+- `DataTable` can show data that a server sorts and pages: set `totalItems` and `loading`. See the KDoc of `DataTable` for an example.
+- A `DataTableColumn` with a `weight` shares the free width of the table, and `hiddenColumnIds` hides columns.
 - `DataTable` sorts again for every new `items` list. If you derive the list, for example by filtering, wrap it in `remember`.
+
+**First day of week**
+
+`Calendar`, `DatePicker` and `DateRangePicker` take `firstDayOfWeek`, for example `DayOfWeek.MONDAY`. The default is still Sunday.
 
 **Range calendar**
 

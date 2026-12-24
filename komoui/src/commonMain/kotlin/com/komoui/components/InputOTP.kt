@@ -134,6 +134,9 @@ fun InputOTP(
     slotSize: Dp = InputOTPDefaults.SlotSize,
     colors: InputOTPStyle = InputOTPDefaults.colors(),
 ) {
+    val field = LocalFieldState.current
+    val enabled = fieldEnabled(enabled)
+    val isError = isError || field?.error != null
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val strings = MaterialTheme.komoStrings
@@ -151,8 +154,9 @@ fun InputOTP(
             // The visible slots are plain Boxes and the real field is size(0).alpha(0); without
             // this the component is invisible to screen readers. Describe progress + error state.
             .semantics {
-                contentDescription = strings.verificationCode(sanitized.length, length)
-                if (isError) error(strings.invalidVerificationCode)
+                val progress = strings.verificationCode(sanitized.length, length)
+                contentDescription = field?.label?.let { "$it, $progress" } ?: progress
+                if (isError) error(field?.error ?: strings.invalidVerificationCode)
             }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         enabled = enabled,

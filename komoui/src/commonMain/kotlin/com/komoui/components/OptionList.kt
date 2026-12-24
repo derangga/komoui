@@ -28,6 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -60,8 +63,11 @@ import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -88,6 +94,8 @@ private const val TypeAheadResetMillis = 500L
  * @param filter Narrows the options to a search query. Null hides the search field, and typing then
  *   jumps to an option instead.
  * @param multiple Exposes the rows as checkboxes rather than single picks.
+ * @param onQueryChange Receives each new search text, and "" when the popup closes with a search left in it.
+ * @param loading Shows a spinner while there are no options, and announces the loading state.
  */
 @Composable
 internal fun <T> OptionPopup(
@@ -102,152 +110,230 @@ internal fun <T> OptionPopup(
     filter: ((List<T>, String) -> List<T>)? = null,
     maxHeight: Dp = 200.dp,
     multiple: Boolean = false,
+    onQueryChange: ((String) -> Unit)? = null,
+    loading: Boolean = false,
 ) {
-    val styles = MaterialTheme.styles
-    val radius = MaterialTheme.radius
-
     Popup(
         popupPositionProvider = rememberAnchoredPopupPositionProvider(),
         properties = PopupProperties(focusable = true), // Focusable to receive keys and outside clicks
         onDismissRequest = onDismiss
     ) {
-        var query by remember { mutableStateOf("") }
-        val rows by remember(options, filter, optionGroup) {
-            derivedStateOf { groupOptions(filter?.invoke(options, query) ?: options, optionGroup) }
-        }
-        val shown = remember(rows) { rows.flatMap { if (it is OptionRow.Item) listOf(it.option) else emptyList() } }
-        val enabledAt: (Int) -> Boolean = { optionEnabled(shown[it]) }
-
-        var highlighted by remember { mutableIntStateOf(shown.indexOfFirst(isSelected).coerceAtLeast(0)) }
-        val current = resolveHighlight(highlighted, shown.size, enabledAt)
-
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = rowOf(rows, current))
-        val scope = rememberCoroutineScope()
-        val moveTo: (Int) -> Unit = { index ->
-            highlighted = index
-            scope.launch { listState.bringIntoView(rowOf(rows, index)) }
-        }
-
-        // Text typed to jump to an option, dropped after a pause.
-        var typed by remember { mutableStateOf("") }
-        LaunchedEffect(typed) {
-            if (typed.isNotEmpty()) {
-                delay(TypeAheadResetMillis)
-                typed = ""
-            }
-        }
-
-        // Picks happen on key up, and only after a key down seen here. The key up would otherwise
-        // reach the trigger, and an Enter that confirms IME text has no key down.
-        var pressedKey by remember { mutableStateOf<Key?>(null) }
-        val onKey: (KeyEvent) -> Boolean = handler@{ event ->
-            // Read at event time, since several keys can arrive before a recomposition.
-            val from = resolveHighlight(highlighted, shown.size, enabledAt)
-            val key = event.key
-            val isPickKey = key == Key.Enter || key == Key.NumPadEnter ||
-                (key == Key.Spacebar && filter == null && typed.isEmpty())
-            if (event.type == KeyEventType.KeyUp) {
-                if (pressedKey != key) return@handler false
-                pressedKey = null
-                if (from >= 0) onPick(shown[from])
-                return@handler true
-            }
-            if (event.type != KeyEventType.KeyDown || from < 0) return@handler false
-            when {
-                key == Key.DirectionDown -> moveTo(nextEnabledIndex(from, 1, shown.size, enabledAt))
-                key == Key.DirectionUp -> moveTo(nextEnabledIndex(from, -1, shown.size, enabledAt))
-                isPickKey -> pressedKey = key
-                filter != null -> return@handler false
-                key == Key.MoveHome -> moveTo(resolveHighlight(0, shown.size, enabledAt))
-                key == Key.MoveEnd -> moveTo(resolveHighlight(shown.lastIndex, shown.size, enabledAt))
-                else -> {
-                    val char = event.typedChar() ?: return@handler false
-                    typed += char
-                    val match = typeAheadIndex(shown.map(label), typed, from, enabledAt)
-                    if (match >= 0) moveTo(match)
+        CompositionLocalProvider(LocalFieldState provides null) {
+            // Drive visibility from false -> true after composition so the enter transition plays.
+            val transitionState = remember { MutableTransitionState(false) }
+            transitionState.targetState = true
+            AnimatedVisibility(
+                visibleState = transitionState,
+                // From 1 px, not 0: an Android popup that is laid out with no height loses its focus.
+                enter = fadeIn(animationSpec = tween(150)) +
+                    expandVertically(animationSpec = tween(150), initialHeight = { 1 })
+            ) {
+                Box(modifier = Modifier.shadow(1.dp, RoundedCornerShape(MaterialTheme.radius.lg))) {
+                    // In here, not outside, so the search field is attached when it asks for focus.
+                    OptionList(
+                        options = options,
+                        label = label,
+                        isSelected = isSelected,
+                        onPick = onPick,
+                        optionEnabled = optionEnabled,
+                        optionGroup = optionGroup,
+                        modifier = Modifier.width(width).optionPanel(),
+                        filter = filter,
+                        maxHeight = maxHeight,
+                        multiple = multiple,
+                        onQueryChange = onQueryChange,
+                        loading = loading,
+                    )
                 }
             }
-            true
         }
+    }
+}
 
-        // Drive visibility from false -> true after composition so the enter transition plays.
-        val transitionState = remember { MutableTransitionState(false) }
-        transitionState.targetState = true
-        AnimatedVisibility(
-            visibleState = transitionState,
-            // From 1 px, not 0: an Android popup that is laid out with no height loses its focus.
-            enter = fadeIn(animationSpec = tween(150)) +
-                expandVertically(animationSpec = tween(150), initialHeight = { 1 })
-        ) {
-            // In here, not outside, so the requester is attached by the time the effect runs.
-            val focusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            Box(modifier = Modifier.shadow(1.dp, RoundedCornerShape(radius.lg))) {
-                Column(
-                    modifier = Modifier
-                        .onPreviewKeyEvent(onKey)
-                        // No semantics, unlike focusable(), so screen readers go straight to the options.
-                        .then(if (filter == null) Modifier.focusRequester(focusRequester).focusTarget() else Modifier)
-                        .width(width)
-                        .clip(RoundedCornerShape(radius.lg))
-                        .background(styles.popover)
-                        .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
-                        .padding(8.dp)
-                ) {
-                    if (filter != null) {
-                        Input(
-                            value = query,
-                            onValueChange = {
-                                query = it
-                                highlighted = 0
-                                listState.requestScrollToItem(0)
-                            },
-                            variant = InputVariant.Underlined,
-                            placeholder = MaterialTheme.komoStrings.searchPlaceholder,
-                            // Decorative: the placeholder already names the field.
-                            leadingIcon = { Icon(KomoIcons.Search, contentDescription = null) },
-                            singleLine = true,
-                            focusRequester = focusRequester,
-                        )
+/** The bordered surface that an [OptionList] sits on. */
+@Composable
+internal fun Modifier.optionPanel(): Modifier {
+    val styles = MaterialTheme.styles
+    val shape = RoundedCornerShape(MaterialTheme.radius.lg)
+    return clip(shape)
+        .background(styles.popover)
+        .border(1.dp, styles.border, shape)
+        .padding(8.dp)
+}
+
+/**
+ * The search field and rows of [OptionPopup], also used by [Command].
+ *
+ * @param autoFocus Takes focus when it appears.
+ * @param optionIcon A decorative icon at the start of a row.
+ * @param optionShortcut Text at the end of a row.
+ * See [OptionPopup] for the other parameters.
+ */
+@Composable
+internal fun <T> OptionList(
+    options: List<T>,
+    label: (T) -> String,
+    isSelected: (T) -> Boolean,
+    onPick: (T) -> Unit,
+    optionEnabled: (T) -> Boolean,
+    optionGroup: (T) -> String?,
+    modifier: Modifier = Modifier,
+    filter: ((List<T>, String) -> List<T>)? = null,
+    maxHeight: Dp = 200.dp,
+    multiple: Boolean = false,
+    onQueryChange: ((String) -> Unit)? = null,
+    loading: Boolean = false,
+    autoFocus: Boolean = true,
+    searchPlaceholder: String = MaterialTheme.komoStrings.searchPlaceholder,
+    optionIcon: (T) -> ImageVector? = { null },
+    optionShortcut: (T) -> String? = { null },
+) {
+    val styles = MaterialTheme.styles
+    var query by remember { mutableStateOf("") }
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    // Disposal covers every way of closing: a pick, a dismiss and a tap on the trigger.
+    DisposableEffect(Unit) {
+        onDispose { if (query.isNotEmpty()) latestOnQueryChange?.invoke("") }
+    }
+    val rows by remember(options, filter, optionGroup) {
+        derivedStateOf { groupOptions(filter?.invoke(options, query) ?: options, optionGroup) }
+    }
+    val shown = remember(rows) { rows.flatMap { if (it is OptionRow.Item) listOf(it.option) else emptyList() } }
+    val enabledAt: (Int) -> Boolean = { optionEnabled(shown[it]) }
+
+    var highlighted by remember { mutableIntStateOf(shown.indexOfFirst(isSelected).coerceAtLeast(0)) }
+    val current = resolveHighlight(highlighted, shown.size, enabledAt)
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = rowOf(rows, current))
+    val scope = rememberCoroutineScope()
+    val moveTo: (Int) -> Unit = { index ->
+        highlighted = index
+        scope.launch { listState.bringIntoView(rowOf(rows, index)) }
+    }
+
+    // Text typed to jump to an option, dropped after a pause.
+    var typed by remember { mutableStateOf("") }
+    LaunchedEffect(typed) {
+        if (typed.isNotEmpty()) {
+            delay(TypeAheadResetMillis)
+            typed = ""
+        }
+    }
+
+    // Picks happen on key up, and only after a key down seen here. The key up would otherwise
+    // reach the trigger, and an Enter that confirms IME text has no key down.
+    var pressedKey by remember { mutableStateOf<Key?>(null) }
+    val onKey: (KeyEvent) -> Boolean = handler@{ event ->
+        // Read at event time, since several keys can arrive before a recomposition.
+        val from = resolveHighlight(highlighted, shown.size, enabledAt)
+        val key = event.key
+        val isPickKey = key == Key.Enter || key == Key.NumPadEnter ||
+            (key == Key.Spacebar && filter == null && typed.isEmpty())
+        if (event.type == KeyEventType.KeyUp) {
+            if (pressedKey != key) return@handler false
+            pressedKey = null
+            if (from >= 0) onPick(shown[from])
+            return@handler true
+        }
+        if (event.type != KeyEventType.KeyDown || from < 0) return@handler false
+        when {
+            key == Key.DirectionDown -> moveTo(nextEnabledIndex(from, 1, shown.size, enabledAt))
+            key == Key.DirectionUp -> moveTo(nextEnabledIndex(from, -1, shown.size, enabledAt))
+            isPickKey -> pressedKey = key
+            filter != null -> return@handler false
+            key == Key.MoveHome -> moveTo(resolveHighlight(0, shown.size, enabledAt))
+            key == Key.MoveEnd -> moveTo(resolveHighlight(shown.lastIndex, shown.size, enabledAt))
+            else -> {
+                val char = event.typedChar() ?: return@handler false
+                typed += char
+                val match = typeAheadIndex(shown.map(label), typed, from, enabledAt)
+                if (match >= 0) moveTo(match)
+            }
+        }
+        true
+    }
+
+    val focusRequester = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val loadingDescription = MaterialTheme.komoStrings.loading
+    Column(
+        modifier = Modifier
+            .then(
+                if (loading) {
+                    Modifier.semantics {
+                        contentDescription = loadingDescription
+                        liveRegion = LiveRegionMode.Polite
                     }
-                    if (filter != null && shown.isEmpty()) {
-                        Text(
-                            text = MaterialTheme.komoStrings.noResultsFound,
+                } else Modifier
+            )
+            .onPreviewKeyEvent(onKey)
+            // No semantics, unlike focusable(), so screen readers go straight to the options.
+            .then(if (filter == null) Modifier.focusRequester(focusRequester).focusTarget() else Modifier)
+            .then(modifier)
+    ) {
+        if (filter != null) {
+            Input(
+                value = query,
+                onValueChange = {
+                    if (it != query) onQueryChange?.invoke(it)
+                    query = it
+                    highlighted = 0
+                    listState.requestScrollToItem(0)
+                },
+                variant = InputVariant.Underlined,
+                placeholder = searchPlaceholder,
+                // Decorative: the placeholder already names the field.
+                leadingIcon = { Icon(KomoIcons.Search, contentDescription = null) },
+                singleLine = true,
+                focusRequester = focusRequester,
+            )
+        }
+        if (filter != null && shown.isEmpty() && loading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Spinner(size = 24.dp)
+            }
+        } else if (filter != null && shown.isEmpty()) {
+            Text(
+                text = MaterialTheme.komoStrings.noResultsFound,
+                color = styles.mutedForeground,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                textAlign = TextAlign.Center
+            )
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+            ) {
+                items(rows) { row ->
+                    when (row) {
+                        is OptionRow.Header -> Text(
+                            text = row.title,
                             color = styles.mutedForeground,
+                            style = MaterialTheme.komoTypography.label,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            textAlign = TextAlign.Center
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .semantics { heading() }
                         )
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = maxHeight)
-                        ) {
-                            items(rows) { row ->
-                                when (row) {
-                                    is OptionRow.Header -> Text(
-                                        text = row.title,
-                                        color = styles.mutedForeground,
-                                        style = MaterialTheme.komoTypography.label,
-                                        modifier = Modifier
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                            .semantics { heading() }
-                                    )
-                                    is OptionRow.Item -> OptionRowContent(
-                                        text = label(row.option),
-                                        selected = isSelected(row.option),
-                                        highlighted = row.index == current,
-                                        enabled = optionEnabled(row.option),
-                                        multiple = multiple,
-                                        onHover = { highlighted = row.index },
-                                        onClick = { onPick(row.option) },
-                                    )
-                                }
-                            }
-                        }
+                        is OptionRow.Item -> OptionRowContent(
+                            text = label(row.option),
+                            selected = isSelected(row.option),
+                            highlighted = row.index == current,
+                            enabled = optionEnabled(row.option),
+                            multiple = multiple,
+                            icon = optionIcon(row.option),
+                            shortcut = optionShortcut(row.option),
+                            onHover = { highlighted = row.index },
+                            onClick = { onPick(row.option) },
+                        )
                     }
                 }
             }
@@ -262,6 +348,8 @@ private fun OptionRowContent(
     highlighted: Boolean,
     enabled: Boolean,
     multiple: Boolean,
+    icon: ImageVector?,
+    shortcut: String?,
     onHover: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -310,12 +398,28 @@ private fun OptionRowContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = styles.mutedForeground,
+                modifier = Modifier.padding(end = 8.dp).size(16.dp)
+            )
+        }
         Text(
             text = text,
             color = contentColor,
             style = MaterialTheme.komoTypography.body,
             modifier = Modifier.weight(1f)
         )
+        if (shortcut != null) {
+            Text(
+                text = shortcut,
+                color = styles.mutedForeground,
+                style = MaterialTheme.komoTypography.label,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
         if (selected) {
             Icon(
                 imageVector = KomoIcons.Check,

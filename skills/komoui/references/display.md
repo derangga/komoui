@@ -162,6 +162,10 @@ fun DataTableExample(users: List<User>) {
 }
 ```
 
+From 0.6.0, set `totalItems` when a server sorts and pages. `items` is then the current page only, shown in the order given. Load it again from `onPageIndexChange`, `onPageSizeChange` and `onSortChange`, and pass `loading = true` meanwhile. A sortable column needs no `comparator` in this mode.
+
+From 0.6.0, a `DataTableColumn` with a `weight` above 0 takes a share of the free space, and its `width` is then the minimum. Do not put such a table in a parent that uses `IntrinsicSize`: it crashes. To hide columns, pass their ids in `hiddenColumnIds`. The sort, selection and page stay.
+
 ## Carousel
 
 ```kotlin

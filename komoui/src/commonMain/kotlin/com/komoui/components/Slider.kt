@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.KomoStyles
@@ -44,7 +45,7 @@ fun Slider(
     enabled: Boolean = true,
     colors: SliderStyle = SliderDefaults.colors()
 ) {
-    val radius = MaterialTheme.radius
+    val enabled = fieldEnabled(enabled)
     // Material3 1.13 removed the value-based overload that accepts thumb/track, so drive a
     // SliderState from the caller's value (same bridge the deprecated overload used).
     val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
@@ -57,37 +58,54 @@ fun Slider(
             .fillMaxWidth()
             .height(20.dp),
         enabled = enabled,
-        thumb = {
-            val borderColor = if (enabled) colors.thumbBorder else colors.thumbBorder.copy(alpha = 0.5f)
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(colors.thumb)
-                    .border(2.dp, borderColor, CircleShape)
-            )
-        },
+        thumb = { SliderThumb(colors, enabled) },
         track = { sliderState ->
-            val trackColor = if (enabled) colors.track else colors.track.copy(alpha = 0.5f)
-            val activeTrackColor = if (enabled) colors.activeTrack else colors.activeTrack.copy(alpha = 0.5f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(radius.full))
-                    .background(trackColor)
-                    .drawBehind {
-                        // The value is read here so that a drag only redraws the track.
-                        val active = sliderActiveRect(
-                            trackSize = size,
-                            fraction = sliderActiveFraction(sliderState.value, sliderState.trackRange),
-                            isRtl = layoutDirection == LayoutDirection.Rtl,
-                        )
-                        val corner = min(radius.full.toPx(), min(active.width, active.height) / 2)
-                        drawRoundRect(activeTrackColor, active.topLeft, active.size, CornerRadius(corner))
-                    }
-            )
+            // The value is read in the draw phase, so that a drag only redraws the track.
+            SliderTrack(colors, enabled) { isRtl ->
+                sliderActiveRect(
+                    trackSize = size,
+                    fraction = sliderActiveFraction(sliderState.value, sliderState.trackRange),
+                    isRtl = isRtl,
+                )
+            }
         }
+    )
+}
+
+/** The thumb of [Slider] and [RangeSlider]. */
+@Composable
+internal fun SliderThumb(colors: SliderStyle, enabled: Boolean) {
+    val borderColor = if (enabled) colors.thumbBorder else colors.thumbBorder.copy(alpha = 0.5f)
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(colors.thumb)
+            .border(2.dp, borderColor, CircleShape)
+    )
+}
+
+/** The track of [Slider] and [RangeSlider]. [activeRect] is called while drawing. */
+@Composable
+internal fun SliderTrack(
+    colors: SliderStyle,
+    enabled: Boolean,
+    activeRect: DrawScope.(isRtl: Boolean) -> Rect,
+) {
+    val radius = MaterialTheme.radius
+    val trackColor = if (enabled) colors.track else colors.track.copy(alpha = 0.5f)
+    val activeTrackColor = if (enabled) colors.activeTrack else colors.activeTrack.copy(alpha = 0.5f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(radius.full))
+            .background(trackColor)
+            .drawBehind {
+                val active = activeRect(layoutDirection == LayoutDirection.Rtl)
+                val corner = min(radius.full.toPx(), min(active.width, active.height) / 2)
+                drawRoundRect(activeTrackColor, active.topLeft, active.size, CornerRadius(corner))
+            }
     )
 }
 
@@ -100,15 +118,24 @@ internal fun sliderActiveFraction(value: Float, valueRange: ClosedFloatingPointR
     return if (span == 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
 }
 
-/** The active part of a track, which grows from the right in right-to-left layouts. */
-internal fun sliderActiveRect(trackSize: Size, fraction: Float, isRtl: Boolean): Rect {
+/**
+ * The active part of a track, between [startFraction] and [fraction]. Both are measured from the
+ * right in right-to-left layouts.
+ */
+internal fun sliderActiveRect(
+    trackSize: Size,
+    fraction: Float,
+    isRtl: Boolean,
+    startFraction: Float = 0f,
+): Rect {
     // Whole pixels, as the track's own edges are.
-    val width = (trackSize.width * fraction).roundToInt().toFloat()
-    val left = if (isRtl) trackSize.width - width else 0f
-    return Rect(Offset(left, 0f), Size(width, trackSize.height))
+    val start = (trackSize.width * startFraction).roundToInt().toFloat()
+    val end = (trackSize.width * fraction).roundToInt().toFloat()
+    val left = if (isRtl) trackSize.width - end else start
+    return Rect(Offset(left, 0f), Size(end - start, trackSize.height))
 }
 
-/** Colors used by a [Slider]. Disabled states are derived at 50% alpha. */
+/** Colors used by a [Slider] or a [RangeSlider]. Disabled states are derived at 50% alpha. */
 data class SliderStyle(
     val thumb: Color,
     val thumbBorder: Color,

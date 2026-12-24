@@ -58,7 +58,6 @@ fun FieldPage() {
                     value = email,
                     onValueChange = { email = it },
                     placeholder = "you@example.com",
-                    isError = true,
                 )
             }
         }
@@ -93,7 +92,6 @@ fun FieldPage() {
                     selectedOption = null,
                     onOptionSelected = {},
                     placeholder = "Select a fruit...",
-                    isError = true,
                 )
             }
         }
@@ -108,7 +106,6 @@ fun FieldPage() {
                     options = fruits,
                     selectedOption = "Banana",
                     onOptionSelected = {},
-                    enabled = false,
                 )
             }
         }

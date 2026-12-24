@@ -82,14 +82,15 @@ Components marked "New" are not in 0.4.1 or older.
 | Card | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | [display.md](references/display.md) | |
 | Carousel | `Carousel` | [display.md](references/display.md) | |
 | Chart | `BarChart`, `LineChart`, `AreaChart`, `PieChart`, `RadialChart`, `ChartLegend` | [charts.md](references/charts.md) | Pie, radial and legend are new. |
-| Checkbox | `Checkbox`, `TriStateCheckbox` | [forms.md](references/forms.md) | `TriStateCheckbox` needs 0.5.1. |
+| Checkbox | `Checkbox`, `TriStateCheckbox` | [forms.md](references/forms.md) | `TriStateCheckbox` needs 0.6.0. |
 | Collapsible | `Collapsible` | [display.md](references/display.md) | |
-| Combobox | `ComboBox` | [forms.md](references/forms.md) | Capital `B`. Options are `String` only. For multiple choice, use `MultiSelect(searchable = true)`. |
+| Combobox | `ComboBox` | [forms.md](references/forms.md) | Capital `B`. Any option type through `label`, except in 0.5.0 or older, which take `String` only. For multiple choice, use `MultiSelect(searchable = true)`. |
+| Command | `Command`, `CommandDialog` | [overlays.md](references/overlays.md) | Not in 0.5.0 or older. |
 | Data Table | `DataTable`, `DefaultPagination` | [display.md](references/display.md) | |
 | Date Picker | `DatePicker`, `DateRangePicker` | [dates.md](references/dates.md) | |
 | Dialog | `Dialog`, `DialogTitle`, `DialogDescription`, `DialogAction`, `DialogCancel` | [overlays.md](references/overlays.md) | Driven by `open`. |
 | Drawer | `Drawer`, `DrawerTitle`, `DrawerDescription`, `DrawerAction`, `DrawerCancel` | [overlays.md](references/overlays.md) | Bottom sheet. |
-| Dropdown Menu | `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuSeparator`, `DropdownMenuLabel`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioItem`, `DropdownMenuShortcut`, `DropdownMenuSub` | [overlays.md](references/overlays.md) | All but the first three need 0.5.1. |
+| Dropdown Menu | `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuSeparator`, `DropdownMenuLabel`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioItem`, `DropdownMenuShortcut`, `DropdownMenuSub` | [overlays.md](references/overlays.md) | All but the first three need 0.6.0. |
 | Empty | `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent` | [display.md](references/display.md) | |
 | Field, Form row | `Field` | [forms.md](references/forms.md) | New. There is no `Form` component. |
 | Hover Card | `HoverCard` | [overlays.md](references/overlays.md) | New. |
@@ -98,7 +99,7 @@ Components marked "New" are not in 0.4.1 or older.
 | Input OTP | `InputOTP` | [forms.md](references/forms.md) | |
 | Kbd | `Kbd`, `KbdGroup` | [display.md](references/display.md) | New. |
 | Label | `Label` | [forms.md](references/forms.md) | New. |
-| Multi Select | `MultiSelect` | [forms.md](references/forms.md) | Needs 0.5.1. |
+| Multi Select | `MultiSelect` | [forms.md](references/forms.md) | Needs 0.6.0. |
 | Pagination | `Pagination` | [display.md](references/display.md) | New. Pages are 1-based. |
 | Popover | `Popover` | [overlays.md](references/overlays.md) | |
 | Progress | `Progress` | [display.md](references/display.md) | `progress` is 0 to 1. |
@@ -109,7 +110,7 @@ Components marked "New" are not in 0.4.1 or older.
 | Sheet | `Sheet` | [overlays.md](references/overlays.md) | New. |
 | Sidebar | `SidebarProvider`, `Sidebar`, `SidebarInset`, `SidebarTrigger`, `SidebarRail`, `SidebarHeader`, `SidebarContent`, `SidebarFooter`, `SidebarSeparator`, `SidebarInput`, `SidebarGroup`, `SidebarGroupLabel`, `SidebarGroupAction`, `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, `SidebarMenuButton`, `SidebarMenuAction`, `SidebarMenuBadge`, `SidebarMenuSkeleton`, `SidebarMenuSub`, `SidebarMenuSubItem`, `SidebarMenuSubButton` | [sidebar.md](references/sidebar.md) | |
 | Skeleton | `Skeleton` | [display.md](references/display.md) | |
-| Slider | `Slider` | [forms.md](references/forms.md) | |
+| Slider | `Slider`, `RangeSlider` | [forms.md](references/forms.md) | `RangeSlider` has two thumbs and is not in 0.5.0 or older. |
 | Spinner | `Spinner` | [display.md](references/display.md) | |
 | Switch | `Switch` | [forms.md](references/forms.md) | |
 | Table | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption` | [display.md](references/display.md) | |
@@ -121,6 +122,6 @@ Components marked "New" are not in 0.4.1 or older.
 | Toggle Group | `ToggleGroup`, `ToggleGroupItem` | [forms.md](references/forms.md) | New. |
 | Tooltip | `Tooltip` | [overlays.md](references/overlays.md) | New. |
 
-KomoUI has no Command palette. For anything outside this table, use plain Compose with the theme tokens.
+For anything outside this table, use plain Compose with the theme tokens.
 
 For a parameter the examples do not show, read the component's KDoc in your IDE or in the [source on GitHub](https://github.com/derangga/komoui/tree/master/komoui/src/commonMain/kotlin/com/komoui/components), switched to your version's tag.

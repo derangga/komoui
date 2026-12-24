@@ -37,31 +37,27 @@ fun App() {
 
 Each background token has a matching `Foreground` token. Change them as a pair.
 
+From 0.6.0, plain Material 3 components follow these colors too, so `MaterialTheme.colorScheme.error` is your `destructive`. Pass `materialLightColors` and `materialDarkColors` to set the Material colors yourself.
+
 ## Dark mode
 
 `isDarkTheme` follows the system by default. Pass your own state to add a toggle.
 
 ## Radius
 
-The built-in `Radius` computes `sm`, `md` and the others once, from its own base value. Delegating to it and overriding `radius` leaves the other sizes unchanged, so override every size:
+From 0.6.0, `komoRadius` builds every size from one base value. The default base is `8.dp`:
 
 ```kotlin
 import androidx.compose.ui.unit.dp
-import com.komoui.themes.KomoRadius
+import com.komoui.themes.KomoTheme
+import com.komoui.themes.komoRadius
 
-object BrandRadius : KomoRadius {
-    override val radius = 12.dp
-    override val sm = 8.dp
-    override val md = 10.dp
-    override val lg = 12.dp
-    override val xl = 16.dp
-    override val xxl = 20.dp
-    override val xl3 = 24.dp
-    override val full = 999.dp
+KomoTheme(komoRadius = komoRadius(12.dp)) {
+    // screens
 }
 ```
 
-Pass it as `KomoTheme(komoRadius = BrandRadius)`.
+On 0.5.0 or older, or to set each size yourself, implement `KomoRadius` and override every size: `radius`, `sm`, `md`, `lg`, `xl`, `xxl`, `xl3` and `full`. Delegating to `Radius` and overriding only `radius` leaves the other sizes unchanged.
 
 ## Text, strings and shadows
 

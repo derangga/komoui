@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.paneTitle
@@ -59,41 +60,43 @@ fun AlertDialog(
 
     if (open) {
         Dialog(onDismissRequest = onDismissRequest, properties = properties) {
-            Column(
-                modifier = modifier
-                    .semantics { paneTitle = paneName }
-                    .fillMaxWidth()
-                    .background(styles.background, RoundedCornerShape(radius.lg))
-                    .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
-                    .padding(24.dp)
-            ) {
-                // Header (Title and Description)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ProvideTextStyle(
-                        value = MaterialTheme.komoTypography.titleLarge.copy(
-                            color = styles.foreground
-                        )
-                    ) {
-                        title()
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ProvideTextStyle(
-                        value = MaterialTheme.komoTypography.body.copy(
-                            color = styles.mutedForeground
-                        )
-                    ) {
-                        description()
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Footer (Actions)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End, // justify-end
-                    verticalAlignment = Alignment.CenterVertically
+            CompositionLocalProvider(LocalFieldState provides null) {
+                Column(
+                    modifier = modifier
+                        .semantics { paneTitle = paneName }
+                        .fillMaxWidth()
+                        .background(styles.background, RoundedCornerShape(radius.lg))
+                        .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
+                        .padding(24.dp)
                 ) {
-                    actions()
+                    // Header (Title and Description)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        ProvideTextStyle(
+                            value = MaterialTheme.komoTypography.titleLarge.copy(
+                                color = styles.foreground
+                            )
+                        ) {
+                            title()
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ProvideTextStyle(
+                            value = MaterialTheme.komoTypography.body.copy(
+                                color = styles.mutedForeground
+                            )
+                        ) {
+                            description()
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Footer (Actions)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End, // justify-end
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        actions()
+                    }
                 }
             }
         }

@@ -49,6 +49,9 @@ import com.komoui.utils.komoClickable
  * A Jetpack Compose Combobox component for KomoUI's Dropdown Menu.
  * Provides a searchable dropdown list for selecting an option, appearing as a popover.
  *
+ * This is a convenience overload for [List] of [String] options. To search on a server, use the
+ * generic overload with `label = { it }`.
+ *
  * @param options The list of string options to display in the combobox.
  * @param selectedOption The currently selected option. Null if no option is selected.
  * @param onOptionSelected Callback invoked when an option is selected. Provides the selected string.
@@ -75,6 +78,90 @@ fun ComboBox(
     optionEnabled: (String) -> Boolean = { true },
     optionGroup: (String) -> String? = { null }
 ) {
+    ComboBox(
+        options = options,
+        selectedOption = selectedOption,
+        onOptionSelected = onOptionSelected,
+        label = { it },
+        modifier = modifier,
+        enabled = enabled,
+        placeholder = placeholder,
+        isError = isError,
+        supportingText = supportingText,
+        colors = colors,
+        dropdownMaxHeight = dropdownMaxHeight,
+        optionEnabled = optionEnabled,
+        optionGroup = optionGroup,
+    )
+}
+
+/**
+ * A Jetpack Compose Combobox component for KomoUI's Dropdown Menu.
+ * Provides a searchable dropdown list for selecting an option, appearing as a popover.
+ *
+ * This generic overload allows selecting from a list of any type [T]. The search filters [options]
+ * by [label], unless [onQueryChange] is set and the search happens elsewhere, such as on a server.
+ *
+ * Debouncing is the caller's job:
+ * ```
+ * var query by remember { mutableStateOf("") }
+ * var users by remember { mutableStateOf(emptyList<User>()) }
+ * var loading by remember { mutableStateOf(false) }
+ * LaunchedEffect(query) {
+ *     loading = true
+ *     delay(300) // A newer query cancels this block before the request is sent.
+ *     users = searchUsers(query)
+ *     loading = false
+ * }
+ * ComboBox(
+ *     options = users,
+ *     selectedOption = selected,
+ *     onOptionSelected = { selected = it },
+ *     label = { it.name },
+ *     onQueryChange = { query = it },
+ *     loading = loading,
+ * )
+ * ```
+ *
+ * @param T The type of items in the options list.
+ * @param options The list of options to display in the combobox.
+ * @param selectedOption The currently selected option. Null if no option is selected. It does not
+ *      have to be in [options].
+ * @param onOptionSelected Callback invoked when an option is selected. Provides the selected item.
+ * @param label A function that converts an option of type [T] to a display string.
+ * @param modifier The modifier to be applied to the combobox container.
+ * @param enabled Controls the enabled state of the combobox. When `false`, this combobox will not
+ *      be interactable and will appear visually muted.
+ * @param placeholder The placeholder text to display when no option is selected.
+ * @param dropdownMaxHeight The maximum height of the dropdown list. Defaults to 200.dp.
+ * @param optionEnabled Whether an option can be picked. Disabled options are dimmed and skipped by the arrow keys.
+ * @param optionGroup The heading an option is listed under, or null for none. Options without a group come first.
+ * @param onQueryChange When set, [options] are shown as given, with no local filtering. Receives each
+ *      new search text, and "" when the popup closes with a search left in it.
+ * @param loading Shows a spinner while [options] is empty, and announces the loading state.
+ */
+@Composable
+fun <T> ComboBox(
+    options: List<T>,
+    selectedOption: T?,
+    onOptionSelected: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String = MaterialTheme.komoStrings.selectPlaceholder,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    colors: FieldColors = KomoFieldDefaults.colors(),
+    dropdownMaxHeight: Dp = 200.dp,
+    optionEnabled: (T) -> Boolean = { true },
+    optionGroup: (T) -> String? = { null },
+    onQueryChange: ((String) -> Unit)? = null,
+    loading: Boolean = false
+) {
+    val enabled = fieldEnabled(enabled)
+    val isError = isError || LocalFieldState.current?.error != null
+    val displayText = selectedOption?.let(label)
+    val triggerSemantics = fieldTriggerSemantics(modifier, displayText ?: placeholder, isError, supportingText)
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
     var expanded by remember { mutableStateOf(false) }
@@ -110,18 +197,15 @@ fun ComboBox(
                 .clip(RoundedCornerShape(radius.md))
                 .background(containerBackground)
                 .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
-                .then(
-                    if (enabled) {
-                        Modifier.openOnArrowKeys(true) { expanded = true }.komoClickable(
-                            onClick = { expanded = !expanded },
-                            role = Role.DropdownList,
-                            shape = RoundedCornerShape(radius.md),
-                            stateDescription = if (expanded) MaterialTheme.komoStrings.expanded else MaterialTheme.komoStrings.collapsed,
-                            interactionSource = interactionSource,
-                        )
-                    } else {
-                        Modifier
-                    }
+                .openOnArrowKeys(enabled) { expanded = true }
+                .then(triggerSemantics)
+                .komoClickable(
+                    onClick = { expanded = !expanded },
+                    enabled = enabled,
+                    role = Role.DropdownList,
+                    shape = RoundedCornerShape(radius.md),
+                    stateDescription = if (expanded) MaterialTheme.komoStrings.expanded else MaterialTheme.komoStrings.collapsed,
+                    interactionSource = interactionSource,
                 )
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart
@@ -132,8 +216,8 @@ fun ComboBox(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = selectedOption ?: placeholder,
-                    color = if (selectedOption != null) textColor else colors.placeholder,
+                    text = displayText ?: placeholder,
+                    color = if (displayText != null) textColor else colors.placeholder,
                     style = MaterialTheme.komoTypography.body,
                     modifier = Modifier.weight(1f)
                 )
@@ -153,7 +237,7 @@ fun ComboBox(
         if (expanded) {
             OptionPopup(
                 options = options,
-                label = { it },
+                label = label,
                 isSelected = { it == selectedOption },
                 onPick = {
                     onOptionSelected(it)
@@ -163,13 +247,11 @@ fun ComboBox(
                 width = with(LocalDensity.current) { inputWidthPx.toDp() },
                 optionEnabled = optionEnabled,
                 optionGroup = optionGroup,
-                filter = ::filterComboboxOptions,
+                filter = { all, query -> if (onQueryChange == null) filterOptions(all, query, label) else all },
                 maxHeight = dropdownMaxHeight,
+                onQueryChange = onQueryChange,
+                loading = loading,
             )
         }
     }
 }
-
-/** Options containing [query] (case-insensitive); a blank query keeps every option. */
-internal fun filterComboboxOptions(options: List<String>, query: String): List<String> =
-    filterOptions(options, query) { it }

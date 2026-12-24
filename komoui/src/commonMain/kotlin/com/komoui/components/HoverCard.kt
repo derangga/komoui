@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,19 +118,21 @@ fun HoverCard(
                     visible = false
                 }
             ) {
-                Box(modifier = Modifier.shadow(4.dp, shape)) {
-                    Column(
-                        modifier = Modifier
-                            .width(256.dp)
-                            .hoverable(cardSource)
-                            .background(styles.popover, shape)
-                            .border(1.dp, styles.border, shape)
-                            .padding(16.dp)
-                    ) {
-                        ProvideTextStyle(
-                            value = MaterialTheme.komoTypography.body.copy(color = styles.popoverForeground)
+                CompositionLocalProvider(LocalFieldState provides null) {
+                    Box(modifier = Modifier.shadow(4.dp, shape)) {
+                        Column(
+                            modifier = Modifier
+                                .width(256.dp)
+                                .hoverable(cardSource)
+                                .background(styles.popover, shape)
+                                .border(1.dp, styles.border, shape)
+                                .padding(16.dp)
                         ) {
-                            card()
+                            ProvideTextStyle(
+                                value = MaterialTheme.komoTypography.body.copy(color = styles.popoverForeground)
+                            ) {
+                                card()
+                            }
                         }
                     }
                 }

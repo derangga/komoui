@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,15 +102,17 @@ fun Tooltip(
 
         if (enabled && ((hovered && !hoverDismissed) || longPressed)) {
             Popup(popupPositionProvider = positionProvider) {
-                Box(
-                    modifier = Modifier
-                        .background(styles.primary, shape)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    ProvideTextStyle(
-                        value = MaterialTheme.komoTypography.label.copy(color = styles.primaryForeground)
+                CompositionLocalProvider(LocalFieldState provides null) {
+                    Box(
+                        modifier = Modifier
+                            .background(styles.primary, shape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        tooltip()
+                        ProvideTextStyle(
+                            value = MaterialTheme.komoTypography.label.copy(color = styles.primaryForeground)
+                        ) {
+                            tooltip()
+                        }
                     }
                 }
             }

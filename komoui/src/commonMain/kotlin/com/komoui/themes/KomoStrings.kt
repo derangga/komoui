@@ -68,6 +68,7 @@ data class KomoStrings(
     val verificationCode: (entered: Int, length: Int) -> String = { entered, length ->
         "Verification code, $entered of $length digits entered"
     },
+    val commandPlaceholder: String = "Type a command or search...",
 )
 
 internal val LocalKomoStrings = staticCompositionLocalOf { KomoStrings() }

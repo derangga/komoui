@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.TextStyle
@@ -44,21 +45,23 @@ fun Popover(
                 popupPositionProvider = positionProvider,
                 onDismissRequest = onDismissRequest
             ) {
-                Box(
-                    modifier = Modifier.shadow(4.dp, RoundedCornerShape(radius.md))
-                ) {
-                    Column(
-                        modifier = modifier
-                            .background(styles.popover, RoundedCornerShape(radius.md))
-                            .border(1.dp, styles.border, RoundedCornerShape(radius.md))
-                            .padding(12.dp)
+                CompositionLocalProvider(LocalFieldState provides null) {
+                    Box(
+                        modifier = Modifier.shadow(4.dp, RoundedCornerShape(radius.md))
                     ) {
-                        ProvideTextStyle(
-                            value = MaterialTheme.komoTypography.body.copy(
-                                color = styles.popoverForeground
-                            )
+                        Column(
+                            modifier = modifier
+                                .background(styles.popover, RoundedCornerShape(radius.md))
+                                .border(1.dp, styles.border, RoundedCornerShape(radius.md))
+                                .padding(12.dp)
                         ) {
-                            content()
+                            ProvideTextStyle(
+                                value = MaterialTheme.komoTypography.body.copy(
+                                    color = styles.popoverForeground
+                                )
+                            ) {
+                                content()
+                            }
                         }
                     }
                 }

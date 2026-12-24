@@ -158,6 +158,9 @@ internal fun <T> SelectField(
     filter: ((List<T>, String) -> List<T>)? = null,
     multiple: Boolean = false,
 ) {
+    val enabled = fieldEnabled(enabled)
+    val isError = isError || LocalFieldState.current?.error != null
+    val triggerSemantics = fieldTriggerSemantics(modifier, displayText ?: placeholder, isError, supportingText)
     val styles = MaterialTheme.styles
     val radius = MaterialTheme.radius
     var expanded by remember { mutableStateOf(false) }
@@ -193,6 +196,7 @@ internal fun <T> SelectField(
                 .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
                 .clip(RoundedCornerShape(radius.md))
                 .openOnArrowKeys(enabled) { expanded = true }
+                .then(triggerSemantics)
                 .komoClickable(
                     onClick = { expanded = !expanded },
                     enabled = enabled,

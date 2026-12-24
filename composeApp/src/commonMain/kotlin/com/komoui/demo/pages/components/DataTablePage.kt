@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,14 +22,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.komoui.components.Button
+import com.komoui.components.ButtonSize
+import com.komoui.components.ButtonVariant
 import com.komoui.components.DataTable
 import com.komoui.components.DataTableColumn
 import com.komoui.components.DefaultPagination
+import com.komoui.components.DropdownMenu
+import com.komoui.components.DropdownMenuCheckboxItem
+import com.komoui.components.SortDirection
+import com.komoui.components.SortState
 import com.komoui.components.sonner.SonnerProvider
 import com.komoui.themes.radius
 import com.komoui.themes.styles
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class Payment(
@@ -82,6 +91,12 @@ fun DataTablePage() {
         ContentPageWithTitle("2. Controlled page index") {
             ControlledPageDemo()
         }
+        ContentPageWithTitle("3. Server-side sorting and paging") {
+            ServerDataDemo()
+        }
+        ContentPageWithTitle("4. Flexible and hidden columns") {
+            ColumnVisibilityDemo()
+        }
     }
 }
 
@@ -129,6 +144,95 @@ private fun ControlledPageDemo() {
             pagination = { DefaultPagination(alignment = Alignment.End) }
         )
     }
+}
+
+@Composable
+private fun ColumnVisibilityDemo() {
+    var hidden by remember { mutableStateOf(emptySet<String>()) }
+    var menuOpen by remember { mutableStateOf(false) }
+    // The email column takes the space left over.
+    val columns = paymentColumns().map { if (it.id == "email") it.copy(weight = 1f) else it }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            trigger = {
+                Button(
+                    onClick = { menuOpen = true },
+                    variant = ButtonVariant.Outline,
+                    size = ButtonSize.Sm
+                ) {
+                    Text("Columns")
+                }
+            }
+        ) {
+            columns.forEach { column ->
+                DropdownMenuCheckboxItem(
+                    checked = column.id !in hidden,
+                    onCheckedChange = { shown ->
+                        hidden = if (shown) hidden - column.id else hidden + column.id
+                    }
+                ) {
+                    Text(column.header)
+                }
+            }
+        }
+        DataTable(
+            items = samplePayments,
+            columns = columns,
+            rowKey = { it.id },
+            modifier = Modifier.fillMaxWidth(),
+            pageSize = 5,
+            hiddenColumnIds = hidden
+        )
+    }
+}
+
+/** Stands in for a server that sorts and pages. */
+private suspend fun fetchPayments(page: Int, size: Int, sort: SortState): List<Payment> {
+    delay(800)
+    val ascending = when (sort.columnId) {
+        "email" -> samplePayments.sortedBy { it.email.lowercase() }
+        "amount" -> samplePayments.sortedBy { it.amount }
+        else -> samplePayments
+    }
+    val sorted = if (sort.direction == SortDirection.DESC) ascending.reversed() else ascending
+    return sorted.drop(page * size).take(size)
+}
+
+@Composable
+private fun ServerDataDemo() {
+    var pageIndex by remember { mutableStateOf(0) }
+    var sort by remember { mutableStateOf(SortState()) }
+    var payments by remember { mutableStateOf(emptyList<Payment>()) }
+    var total by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(pageIndex, sort) {
+        loading = true
+        payments = fetchPayments(pageIndex, 5, sort)
+        total = samplePayments.size
+        loading = false
+    }
+
+    DataTable(
+        items = payments,
+        columns = paymentColumns(),
+        rowKey = { it.id },
+        modifier = Modifier.fillMaxWidth(),
+        enableSelection = true,
+        pageSize = 5,
+        pageIndex = pageIndex,
+        onPageIndexChange = { pageIndex = it },
+        sort = sort,
+        onSortChange = {
+            sort = it
+            pageIndex = 0
+        },
+        totalItems = total,
+        loading = loading
+    )
 }
 
 @Composable

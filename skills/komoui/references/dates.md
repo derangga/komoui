@@ -41,7 +41,9 @@ fun CalendarExample() {
 }
 ```
 
-From 0.5.1, a range `Calendar` and `DateRangePicker` show two months when they have at least 536 dp of width, and one month otherwise. `month` is then the first of the two. To keep a `Calendar` at one month, pass `Modifier.widthIn(max = 300.dp)`. Do not put a range `Calendar` in a parent that uses `IntrinsicSize`, such as `DropdownMenu`: it crashes.
+Weeks start on Sunday. From 0.6.0, pass `firstDayOfWeek = DayOfWeek.MONDAY` (from `kotlinx.datetime`) to `Calendar`, `DatePicker` or `DateRangePicker` to change that.
+
+From 0.6.0, a range `Calendar` and `DateRangePicker` show two months when they have at least 536 dp of width, and one month otherwise. `month` is then the first of the two. To keep a `Calendar` at one month, pass `Modifier.widthIn(max = 300.dp)`. Do not put a range `Calendar` in a parent that uses `IntrinsicSize`, such as `DropdownMenu`: it crashes.
 
 For `initialMonth` and `month`, import `com.komoui.components.YearMonth`. `kotlinx.datetime.YearMonth` is a different type.
 

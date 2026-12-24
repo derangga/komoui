@@ -33,6 +33,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -115,10 +116,15 @@ fun DropdownMenu(
                 .background(styles.popover, RoundedCornerShape(radius.md))
                 .border(1.dp, styles.border, RoundedCornerShape(radius.md))
                 .padding(4.dp),
-            offset = offset
+            offset = offset,
+            // Material's own surface would otherwise show around the background and border above.
+            shape = RoundedCornerShape(radius.md),
+            containerColor = styles.popover
         ) {
             // Content is provided by the caller, allowing for custom menu items
-            content()
+            CompositionLocalProvider(LocalFieldState provides null) {
+                content()
+            }
         }
     }
 }
@@ -368,7 +374,9 @@ fun DropdownMenuSub(
                 properties = PopupProperties(focusable = true),
                 onDismissRequest = { expanded = false }
             ) {
-                SubmenuContent(backKey = backKey, onClose = { expanded = false }, content = content)
+                CompositionLocalProvider(LocalFieldState provides null) {
+                    SubmenuContent(backKey = backKey, onClose = { expanded = false }, content = content)
+                }
             }
         }
     }

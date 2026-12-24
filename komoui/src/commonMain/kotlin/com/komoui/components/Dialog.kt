@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.paneTitle
@@ -62,55 +63,57 @@ fun Dialog(
 
     if (open) {
         ComposeDialog(onDismissRequest = onDismissRequest, properties = properties) {
-            Column(
-                modifier = modifier
-                    .semantics { paneTitle = paneName }
-                    .fillMaxWidth()
-                    .background(styles.background, RoundedCornerShape(radius.lg))
-                    .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Close affordance is always rendered (shadcn always shows the X), even headerless.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            CompositionLocalProvider(LocalFieldState provides null) {
+                Column(
+                    modifier = modifier
+                        .semantics { paneTitle = paneName }
+                        .fillMaxWidth()
+                        .background(styles.background, RoundedCornerShape(radius.lg))
+                        .border(1.dp, styles.border, RoundedCornerShape(radius.lg))
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = header ?: {}
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .offset(y = (-16).dp, x = (16).dp),
-                    ) {
-                        Button(
-                            variant = ButtonVariant.Ghost,
-                            size = ButtonSize.Icon,
-                            onClick = onDismissRequest
-                        ) {
-                            Icon(
-                                imageVector = KomoIcons.Close,
-                                contentDescription = MaterialTheme.komoStrings.closeDialog,
-                                tint = styles.mutedForeground
-                            )
-                        }
-                    }
-                }
-
-                body?.let {
-                    Column(content = it)
-                }
-                // Footer (Actions)
-                footer?.let {
+                    // Close affordance is always rendered (shadcn always shows the X), even headerless.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = it
-                    )
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = header ?: {}
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .offset(y = (-16).dp, x = (16).dp),
+                        ) {
+                            Button(
+                                variant = ButtonVariant.Ghost,
+                                size = ButtonSize.Icon,
+                                onClick = onDismissRequest
+                            ) {
+                                Icon(
+                                    imageVector = KomoIcons.Close,
+                                    contentDescription = MaterialTheme.komoStrings.closeDialog,
+                                    tint = styles.mutedForeground
+                                )
+                            }
+                        }
+                    }
+
+                    body?.let {
+                        Column(content = it)
+                    }
+                    // Footer (Actions)
+                    footer?.let {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = it
+                        )
+                    }
                 }
             }
         }

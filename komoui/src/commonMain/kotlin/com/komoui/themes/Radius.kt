@@ -15,13 +15,22 @@ interface KomoRadius {
     val full: Dp
 }
 
-object Radius : KomoRadius {
-    override val radius: Dp = 8.dp
+/**
+ * Builds every corner size from one [base] value, for `KomoTheme(komoRadius = komoRadius(12.dp))`.
+ * `lg` and `radius` are the base itself, the smaller sizes step down from it (never below 0.dp),
+ * the larger ones step up, and `full` stays a pill. Calls with the same base are equal.
+ */
+fun komoRadius(base: Dp): KomoRadius = BaseRadius(base)
+
+// data class: an equal value does not invalidate the static theme local on recomposition.
+private data class BaseRadius(override val radius: Dp) : KomoRadius {
     override val sm: Dp = max(0.dp, radius - 4.dp)
     override val md: Dp = max(0.dp, radius - 2.dp)
-    override val lg: Dp = radius
+    override val lg: Dp = max(0.dp, radius)
     override val xl: Dp = max(0.dp, radius + 4.dp)
     override val xxl: Dp = max(0.dp, radius + 8.dp)
     override val xl3: Dp = max(0.dp, radius + 12.dp)
     override val full: Dp = 999.dp
 }
+
+object Radius : KomoRadius by komoRadius(8.dp)

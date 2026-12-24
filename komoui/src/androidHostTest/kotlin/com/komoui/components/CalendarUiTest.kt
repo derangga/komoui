@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.komoui.themes.KomoTheme
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import org.junit.Rule
@@ -92,6 +95,29 @@ class CalendarUiTest {
         day("2026-01-20").performClick()
 
         assertEquals(listOf(DateRange(LocalDate(2026, 1, 10), LocalDate(2026, 1, 20))), picked)
+    }
+
+    @Test
+    fun mondayStartOrdersTheHeaderAndTheDates() {
+        rule.setContent {
+            KomoTheme(isDarkTheme = false) {
+                Calendar(
+                    onDateSelected = {},
+                    initialMonth = YearMonth(2026, Month.JANUARY),
+                    firstDayOfWeek = DayOfWeek.MONDAY,
+                )
+            }
+        }
+
+        fun left(name: String) = rule.onNodeWithText(name).getUnclippedBoundsInRoot().left
+        val columns = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").map(::left)
+
+        assertEquals(columns.sortedBy { it.value }, columns)
+        // 2026-01-05 is a Monday and 2026-01-11 a Sunday; a day sits in the same column as its name.
+        fun center(node: SemanticsNodeInteraction) =
+            node.getUnclippedBoundsInRoot().let { (it.left + it.right).value / 2 }
+        assertEquals(center(rule.onNodeWithText("Mon")), center(day("2026-01-05")), 1f)
+        assertEquals(center(rule.onNodeWithText("Sun")), center(day("2026-01-11")), 1f)
     }
 
     @Test

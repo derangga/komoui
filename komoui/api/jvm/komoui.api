@@ -157,8 +157,8 @@ public final class com/komoui/components/CalendarDefaults {
 }
 
 public final class com/komoui/components/CalendarKt {
-	public static final fun Calendar (Landroidx/compose/ui/Modifier;Lcom/komoui/components/CalendarSelectionMode;Lcom/komoui/components/YearMonth;Lcom/komoui/components/YearMonth;Lkotlin/jvm/functions/Function1;ZLcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Landroidx/compose/runtime/Composer;II)V
-	public static final fun Calendar (Landroidx/compose/ui/Modifier;Lkotlinx/datetime/LocalDate;Lkotlin/jvm/functions/Function1;Lcom/komoui/components/YearMonth;Lcom/komoui/components/YearMonth;Lkotlin/jvm/functions/Function1;ZLcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Landroidx/compose/runtime/Composer;II)V
+	public static final fun Calendar (Landroidx/compose/ui/Modifier;Lcom/komoui/components/CalendarSelectionMode;Lcom/komoui/components/YearMonth;Lcom/komoui/components/YearMonth;Lkotlin/jvm/functions/Function1;ZLcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lkotlinx/datetime/DayOfWeek;Landroidx/compose/runtime/Composer;II)V
+	public static final fun Calendar (Landroidx/compose/ui/Modifier;Lkotlinx/datetime/LocalDate;Lkotlin/jvm/functions/Function1;Lcom/komoui/components/YearMonth;Lcom/komoui/components/YearMonth;Lkotlin/jvm/functions/Function1;ZLcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lkotlinx/datetime/DayOfWeek;Landroidx/compose/runtime/Composer;II)V
 }
 
 public abstract interface class com/komoui/components/CalendarSelectionMode {
@@ -301,7 +301,41 @@ public final class com/komoui/components/CollapsibleScope {
 }
 
 public final class com/komoui/components/ComboboxKt {
+	public static final fun ComboBox-Vmd5ePE (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLjava/lang/String;ZLjava/lang/String;Lcom/komoui/themes/FieldColors;FLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;III)V
 	public static final fun ComboBox-XFD2ZOI (Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLjava/lang/String;ZLjava/lang/String;Lcom/komoui/themes/FieldColors;FLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/komoui/components/CommandDialogKt {
+	public static final fun CommandDialog (ZLkotlin/jvm/functions/Function0;Ljava/util/List;Landroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/komoui/components/CommandItem {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/jvm/functions/Function0;
+	public final fun component3 ()Landroidx/compose/ui/graphics/vector/ImageVector;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Lcom/komoui/components/CommandItem;
+	public static synthetic fun copy$default (Lcom/komoui/components/CommandItem;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Lcom/komoui/components/CommandItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnabled ()Z
+	public final fun getGroup ()Ljava/lang/String;
+	public final fun getIcon ()Landroidx/compose/ui/graphics/vector/ImageVector;
+	public final fun getKeywords ()Ljava/util/List;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getOnSelect ()Lkotlin/jvm/functions/Function0;
+	public final fun getShortcut ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/komoui/components/CommandKt {
+	public static final fun Command--jt2gSs (Ljava/util/List;Landroidx/compose/ui/Modifier;Ljava/lang/String;FLandroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/komoui/components/ComposableSingletons$BreadcrumbKt {
@@ -313,7 +347,7 @@ public final class com/komoui/components/ComposableSingletons$BreadcrumbKt {
 public final class com/komoui/components/ComposableSingletons$DialogKt {
 	public static final field INSTANCE Lcom/komoui/components/ComposableSingletons$DialogKt;
 	public fun <init> ()V
-	public final fun getLambda$-1527012257$KomoUI_komoui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-195964513$KomoUI_komoui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/komoui/components/ComposableSingletons$InputOTPKt {
@@ -325,28 +359,29 @@ public final class com/komoui/components/ComposableSingletons$InputOTPKt {
 public final class com/komoui/components/ComposableSingletons$OptionListKt {
 	public static final field INSTANCE Lcom/komoui/components/ComposableSingletons$OptionListKt;
 	public fun <init> ()V
-	public final fun getLambda$721903653$KomoUI_komoui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1921242984$KomoUI_komoui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/komoui/components/ComposableSingletons$TableKt {
 	public static final field INSTANCE Lcom/komoui/components/ComposableSingletons$TableKt;
 	public fun <init> ()V
-	public final fun getLambda$564405339$KomoUI_komoui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-1309825050$KomoUI_komoui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/komoui/components/DataTableColumn {
 	public static final field $stable I
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;FLkotlin/jvm/functions/Function4;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;FLkotlin/jvm/functions/Function4;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3-D9Ej5fM ()F
 	public final fun component4 ()Z
 	public final fun component5 ()Ljava/util/Comparator;
 	public final fun component6 ()Lkotlin/jvm/functions/Function3;
-	public final fun component7 ()Lkotlin/jvm/functions/Function4;
-	public final fun copy-942rkJo (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;)Lcom/komoui/components/DataTableColumn;
-	public static synthetic fun copy-942rkJo$default (Lcom/komoui/components/DataTableColumn;Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lcom/komoui/components/DataTableColumn;
+	public final fun component7 ()F
+	public final fun component8 ()Lkotlin/jvm/functions/Function4;
+	public final fun copy-TN_CM5M (Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;FLkotlin/jvm/functions/Function4;)Lcom/komoui/components/DataTableColumn;
+	public static synthetic fun copy-TN_CM5M$default (Lcom/komoui/components/DataTableColumn;Ljava/lang/String;Ljava/lang/String;FZLjava/util/Comparator;Lkotlin/jvm/functions/Function3;FLkotlin/jvm/functions/Function4;ILjava/lang/Object;)Lcom/komoui/components/DataTableColumn;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCell ()Lkotlin/jvm/functions/Function4;
 	public final fun getComparator ()Ljava/util/Comparator;
@@ -354,6 +389,7 @@ public final class com/komoui/components/DataTableColumn {
 	public final fun getHeaderContent ()Lkotlin/jvm/functions/Function3;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getSortable ()Z
+	public final fun getWeight ()F
 	public final fun getWidth-D9Ej5fM ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -421,8 +457,8 @@ public final class com/komoui/components/DateFormatter$Companion {
 }
 
 public final class com/komoui/components/DatePickerKt {
-	public static final fun DatePicker (Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlinx/datetime/LocalDate;Lcom/komoui/components/DateFormatter;Ljava/lang/String;ZZLjava/lang/String;Lcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lcom/komoui/themes/FieldColors;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
-	public static final fun DateRangePicker (Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lcom/komoui/components/DateRange;Lcom/komoui/components/DateFormatter;Ljava/lang/String;ZZLjava/lang/String;Lcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lcom/komoui/themes/FieldColors;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun DatePicker (Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlinx/datetime/LocalDate;Lcom/komoui/components/DateFormatter;Ljava/lang/String;ZZLjava/lang/String;Lcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lcom/komoui/themes/FieldColors;Lkotlinx/datetime/DayOfWeek;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun DateRangePicker (Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lcom/komoui/components/DateRange;Lcom/komoui/components/DateFormatter;Ljava/lang/String;ZZLjava/lang/String;Lcom/komoui/components/DateSelectionMode;Lcom/komoui/components/CalendarStyle;Lcom/komoui/themes/FieldColors;Lkotlinx/datetime/DayOfWeek;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/komoui/components/DateRange {
@@ -725,6 +761,10 @@ public final class com/komoui/components/RadioGroupScope {
 	public final fun getSelectedValue ()Ljava/lang/Object;
 }
 
+public final class com/komoui/components/RangeSliderKt {
+	public static final fun RangeSlider (Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/ranges/ClosedFloatingPointRange;IZLcom/komoui/components/SliderStyle;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/komoui/components/ScrollAreaKt {
 	public static final fun ScrollArea (Landroidx/compose/ui/Modifier;Lcom/komoui/components/ScrollAreaOrientation;Landroidx/compose/foundation/ScrollState;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
@@ -892,7 +932,7 @@ public final class com/komoui/components/SwitchStyle {
 }
 
 public final class com/komoui/components/TableKt {
-	public static final fun DataTable-7BVZckk (Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZFLjava/lang/Integer;ILjava/util/List;Ljava/lang/Integer;ILcom/komoui/components/SortState;Lcom/komoui/components/SortState;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIII)V
+	public static final fun DataTable-GRIfCp8 (Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZFLjava/lang/Integer;ILjava/util/List;Ljava/lang/Integer;ILcom/komoui/components/SortState;Lcom/komoui/components/SortState;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIII)V
 	public static final fun DefaultPagination (Lcom/komoui/components/PaginationScope;Landroidx/compose/ui/Alignment$Horizontal;Landroidx/compose/runtime/Composer;II)V
 	public static final fun Table (Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/ScrollState;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun TableBody (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -1520,8 +1560,8 @@ public abstract interface class com/komoui/themes/KomoRadius {
 public final class com/komoui/themes/KomoStrings {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Ljava/lang/String;
 	public final fun component11 ()Ljava/lang/String;
@@ -1557,19 +1597,21 @@ public final class com/komoui/themes/KomoStrings {
 	public final fun component39 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component40 ()Lkotlin/jvm/functions/Function2;
+	public final fun component41 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lcom/komoui/themes/KomoStrings;
-	public static synthetic fun copy$default (Lcom/komoui/themes/KomoStrings;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;IILjava/lang/Object;)Lcom/komoui/themes/KomoStrings;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/lang/String;)Lcom/komoui/themes/KomoStrings;
+	public static synthetic fun copy$default (Lcom/komoui/themes/KomoStrings;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Ljava/lang/String;IILjava/lang/Object;)Lcom/komoui/themes/KomoStrings;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlertDialog ()Ljava/lang/String;
 	public final fun getAm ()Ljava/lang/String;
 	public final fun getClose ()Ljava/lang/String;
 	public final fun getCloseDialog ()Ljava/lang/String;
 	public final fun getCollapsed ()Ljava/lang/String;
+	public final fun getCommandPlaceholder ()Ljava/lang/String;
 	public final fun getCurrentPage ()Ljava/lang/String;
 	public final fun getDatePlaceholder ()Ljava/lang/String;
 	public final fun getDateRangePlaceholder ()Ljava/lang/String;
@@ -1739,6 +1781,10 @@ public final class com/komoui/themes/LightStyles : com/komoui/themes/KomoStyles 
 	public fun shadowXs (Landroidx/compose/runtime/Composer;I)Ljava/util/List;
 }
 
+public final class com/komoui/themes/MaterialColorsKt {
+	public static final fun toMaterialColors (Lcom/komoui/themes/KomoStyles;Z)Landroidx/compose/material3/ColorScheme;
+}
+
 public final class com/komoui/themes/Radius : com/komoui/themes/KomoRadius {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/komoui/themes/Radius;
@@ -1750,6 +1796,10 @@ public final class com/komoui/themes/Radius : com/komoui/themes/KomoRadius {
 	public fun getXl-D9Ej5fM ()F
 	public fun getXl3-D9Ej5fM ()F
 	public fun getXxl-D9Ej5fM ()F
+}
+
+public final class com/komoui/themes/RadiusKt {
+	public static final fun komoRadius-0680j_4 (F)Lcom/komoui/themes/KomoRadius;
 }
 
 public final class com/komoui/themes/ShadowsKt {

@@ -60,6 +60,33 @@ fun AlertDialogExample() {
 }
 ```
 
+## Command
+
+Not in 0.5.0 or older.
+
+```kotlin
+import com.komoui.components.Button
+import com.komoui.components.CommandDialog
+import com.komoui.components.CommandItem
+
+@Composable
+fun CommandExample() {
+    var open by remember { mutableStateOf(false) }
+
+    Button(onClick = { open = true }) { Text("Search") }
+    CommandDialog(
+        open = open,
+        onDismissRequest = { open = false },
+        items = listOf(
+            CommandItem("Profile", onSelect = { /* open the profile */ }, group = "Settings", shortcut = "⌘P"),
+            CommandItem("New file", onSelect = { /* create a file */ }, keywords = listOf("create")),
+        ),
+    )
+}
+```
+
+`shortcut` is only text. Bind the key yourself with `Modifier.onPreviewKeyEvent`. `Command` is the same list placed on the page.
+
 ## Drawer and Sheet
 
 `Drawer` slides from the bottom. `Sheet` (new) slides from any edge and reuses the drawer's title and description.
@@ -140,7 +167,7 @@ fun MenuExample() {
 }
 ```
 
-From 0.5.1, a menu can also hold these parts:
+From 0.6.0, a menu can also hold these parts:
 
 ```kotlin
 import com.komoui.components.DropdownMenuCheckboxItem

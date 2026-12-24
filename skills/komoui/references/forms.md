@@ -50,14 +50,14 @@ fun InputExample() {
     val invalid = email.isNotEmpty() && "@" !in email
 
     Field(label = "Email", error = if (invalid) "Enter a valid email" else null, required = true) {
-        Input(value = email, onValueChange = { email = it }, placeholder = "you@example.com", isError = invalid)
+        Input(value = email, onValueChange = { email = it }, placeholder = "you@example.com")
     }
     Label(text = "Bio")
     Textarea(value = bio, onValueChange = { bio = it }, placeholder = "About you")
 }
 ```
 
-`Field` does not pass its error to the control, so set `isError` on the control too.
+From 0.6.0, the control inside takes the field's error, disabled state and label. On 0.5.0 or older, set `isError` and `enabled` on the control too.
 
 For a password, set `textObfuscationMode`. The field is then a single line and its text cannot be copied or cut. To change only how other text looks, pass an `outputTransformation`; it is ignored on a password field. `InputGroup` takes both parameters too.
 
@@ -137,7 +137,9 @@ fun SelectionExample() {
 }
 ```
 
-`TriStateCheckbox` (0.5.1) takes a `ToggleableState` and draws a dash when it is `Indeterminate`. You decide the next state in `onClick`.
+`RangeSlider` (not in 0.5.0 or older) selects a range with two thumbs: `RangeSlider(value = price, onValueChange = { price = it }, valueRange = 0f..500f)`, where `price` is a `ClosedFloatingPointRange<Float>` such as `50f..200f`.
+
+`TriStateCheckbox` (0.6.0) takes a `ToggleableState` and draws a dash when it is `Indeterminate`. You decide the next state in `onClick`.
 
 ## Radio Group
 
@@ -178,7 +180,37 @@ fun SelectExample() {
 }
 ```
 
-From 0.5.1, both also take `optionEnabled` and `optionGroup`, and `MultiSelect` picks several options:
+From 0.6.0, `ComboBox` also takes any option type through `label`. To search on a server, set `onQueryChange` and `loading`. The options are then shown as given, with no local filtering, and debouncing is your job:
+
+```kotlin
+import com.komoui.components.ComboBox
+import kotlinx.coroutines.delay
+
+@Composable
+fun UserSearch(searchUsers: suspend (String) -> List<User>) {
+    var query by remember { mutableStateOf("") }
+    var users by remember { mutableStateOf(emptyList<User>()) }
+    var loading by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<User?>(null) }
+
+    LaunchedEffect(query) {
+        loading = true
+        delay(300)
+        users = searchUsers(query)
+        loading = false
+    }
+    ComboBox(
+        options = users,
+        selectedOption = selected,
+        onOptionSelected = { selected = it },
+        label = { it.name },
+        onQueryChange = { query = it },
+        loading = loading,
+    )
+}
+```
+
+From 0.6.0, `Select` and `ComboBox` also take `optionEnabled` and `optionGroup`, and `MultiSelect` picks several options:
 
 ```kotlin
 import com.komoui.components.MultiSelect

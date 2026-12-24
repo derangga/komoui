@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,20 +35,27 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import com.komoui.themes.radius
 import com.komoui.themes.komoStrings
 import com.komoui.themes.styles
 import com.komoui.utils.KomoIcons
 import com.komoui.utils.komoClickable
+import kotlin.math.roundToInt
 
 /**
  * Root Table primitive. Wraps content in a horizontally scrollable container with a rounded
@@ -244,12 +252,18 @@ data class SortState(
  * @param header Header label text. Use [headerContent] for fully custom headers (the [header]
  *      string is still used as the accessible label and falls back to text when no custom
  *      content is provided).
- * @param width Fixed Dp width applied to header and body cells in this column.
+ * @param width Width of the header and body cells in this column; the minimum width when [weight]
+ *      is above 0.
  * @param sortable When true, clicking the header cycles NONE -> ASC -> DESC -> NONE. Requires
- *      [comparator].
- * @param comparator Comparator used when [sortable] is true.
+ *      [comparator], except
+ *      when [DataTable] has a `totalItems`: the server sorts then.
+ * @param comparator Comparator used when [sortable] is true. Not used with a `totalItems`.
  * @param headerContent Optional custom header cell content. When null the [header] string is
  *      rendered as a medium-weight muted label.
+ * @param weight Share of the space left over when the columns are narrower than the table, relative
+ *      to the other visible weighted columns. 0 (the default, also used for a negative value) keeps
+ *      [width]. A table with a visible weighted column measures itself, so it cannot sit in a parent
+ *      that uses `IntrinsicSize`.
  * @param cell Renders one cell for the given row item.
  */
 data class DataTableColumn<T>(
@@ -259,6 +273,7 @@ data class DataTableColumn<T>(
     val sortable: Boolean = false,
     val comparator: Comparator<T>? = null,
     val headerContent: (@Composable RowScope.() -> Unit)? = null,
+    val weight: Float = 0f,
     val cell: @Composable RowScope.(T) -> Unit
 )
 
@@ -400,6 +415,13 @@ internal fun <T> dataTablePageItems(items: List<T>, pageIndex: Int, pageSize: In
 }
 
 /**
+ * The rows to put on screen: the [pageIndex] slice of [rows]. With a [totalItems], [rows] already
+ * are the current page, so only rows past [pageSize] are cut.
+ */
+internal fun <T> dataTableRowsOnScreen(rows: List<T>, totalItems: Int?, pageIndex: Int, pageSize: Int): List<T> =
+    dataTablePageItems(rows, if (totalItems == null) pageIndex else 0, pageSize)
+
+/**
  * The page index to show after the page size changes from [oldSize] to [newSize], so the first row
  * of the current page stays visible, clamped to the new page count for [itemCount] rows. With no rows
  * there is nothing to clamp to, so the position is kept for when they arrive.
@@ -444,21 +466,86 @@ internal fun <T> sortedItems(
 }
 
 /**
+ * The width of each of [columns] in a table [availableWidth] wide: its [DataTableColumn.width], plus a
+ * share by [DataTableColumn.weight] of the space left after [selectionWidth] and all the widths. Space
+ * is shared in whole pixels of [density], so the widths add up to the available width exactly.
+ */
+internal fun <T> dataTableColumnWidths(
+    columns: List<DataTableColumn<T>>,
+    selectionWidth: Dp,
+    availableWidth: Dp,
+    density: Float = 1f
+): List<Dp> {
+    fun px(width: Dp) = (width.value * density).roundToInt()
+    val weights = columns.map { if (it.weight > 0f) it.weight else 0f }
+    val totalWeight = weights.sum()
+    val spare = if (totalWeight > 0f && availableWidth.value.isFinite()) {
+        px(availableWidth) - px(selectionWidth) - columns.sumOf { px(it.width) }
+    } else {
+        0
+    }
+    if (spare <= 0) return columns.map { it.width }
+    var weightSoFar = 0f
+    var given = 0
+    return columns.mapIndexed { index, col ->
+        weightSoFar += weights[index]
+        val upTo = (spare * (weightSoFar / totalWeight)).roundToInt()
+        val share = upTo - given
+        given = upTo
+        if (share == 0) col.width else ((px(col.width) + share) / density).dp
+    }
+}
+
+/**
  * A typed Data Table. Provides sorting, optional row
  * selection, and numbered pagination with an optional rows-per-page selector. State is owned by
  * the component unless a controlled value is passed; pass [onSortChange], [onSelectionChange],
  * [onPageIndexChange] and [onPageSizeChange] to observe.
  *
- * The table scrolls horizontally — declare per-column [DataTableColumn.width] in [Dp] and the
- * row width is the sum of those plus the optional selection column.
+ * Declare per-column [DataTableColumn.width] in [Dp]; the row width is the sum of those plus the
+ * optional selection column, and the table scrolls horizontally when that does not fit. Columns with a
+ * [DataTableColumn.weight] also share any space left over.
  *
  * All rows of the current page are composed at once, not lazily, so page large data.
+ *
+ * Server mode: pass [totalItems] when a server sorts and pages. [items] is then the current page,
+ * shown in the order given, and you load it again when the page, page size or sort changes:
+ *
+ * ```
+ * data class UserPage(val users: List<User>, val total: Int)
+ *
+ * var page by remember { mutableStateOf(0) }
+ * var sort by remember { mutableStateOf(SortState()) }
+ * var result by remember { mutableStateOf(UserPage(emptyList(), total = 0)) }
+ * var loading by remember { mutableStateOf(true) }
+ * LaunchedEffect(page, sort) {
+ *     loading = true
+ *     result = api.users(page, size = 10, sort)
+ *     loading = false
+ * }
+ * DataTable(
+ *     items = result.users,
+ *     columns = columns,
+ *     rowKey = { it.id },
+ *     pageIndex = page,
+ *     onPageIndexChange = { page = it },
+ *     sort = sort,
+ *     onSortChange = { sort = it; page = 0 },
+ *     totalItems = result.total,
+ *     loading = loading,
+ * )
+ * ```
+ *
+ * When a [totalItems] above 0 does not reach the current page, for example after rows are deleted,
+ * the last page is shown and reported once through [onPageIndexChange], so you can load it. Nothing
+ * is reported while [totalItems] is 0.
  *
  * The header checkbox covers the current page: checked when all its rows are selected, a dash when
  * only some are. Clicking it selects the whole page, or clears it when all rows are selected.
  *
  * @param items Full unsorted, unpaginated data set. A new list instance is sorted again, so
- *      remember a list you derive, for example by filtering.
+ *      remember a list you derive, for example by filtering. With [totalItems], the rows of the
+ *      current page only; rows past the page size are not shown.
  * @param columns Column definitions. Remember this list: a comparator built inline is a new one on
  *      each recomposition, so the rows are sorted again.
  * @param rowKey Stable key for an item. Used for selection identity.
@@ -477,14 +564,15 @@ internal fun <T> sortedItems(
  *      Empty (the default) hides the selector.
  * @param pageIndex Controlled current page (0-based). Pass non-null (with [onPageIndexChange]) to
  *      drive it externally. Out-of-range values are displayed coerced into `0 until pageCount`;
- *      the coerced value is never reported through [onPageIndexChange].
+ *      the coerced value is reported through [onPageIndexChange] only with [totalItems] (see server mode).
  * @param initialPageIndex Page shown initially in uncontrolled mode (0-based). While [items] has too
  *      few rows for it, the last available page is shown, and this one is held until enough rows
  *      arrive, unless the user navigates or the page size changes while rows are shown. Once a page
  *      has existed, shrinking [items] until it no longer does moves the table to the last page, where
- *      it stays when they grow again. An empty list moves nothing.
- * @param onPageIndexChange Observer callback fired when the user changes page, or when a page size
- *      change moves it.
+ *      it stays when they grow again. An empty list moves nothing. With [totalItems], any total above
+ *      0 that does not reach the page moves the table, whether or not the page has existed.
+ * @param onPageIndexChange Observer callback fired when the user changes page, when a page size
+ *      change moves it, or when [totalItems] no longer reaches it.
  * @param initialSort Initial sort state in uncontrolled mode.
  * @param sort Controlled sort state. Pass non-null (with [onSortChange]) to drive sorting externally.
  * @param selectedKeys Controlled selection as a set of [rowKey] values. Pass non-null (with
@@ -500,6 +588,12 @@ internal fun <T> sortedItems(
  * right (with [pageSizeOptions]), followed by the [pagination] slot. The summary row is omitted
  * when it would be empty.
  *
+ * @param hiddenColumnIds Ids of the [columns] to leave out. Sorting, selection and paging are not
+ *      affected, so a sort on a hidden column stays active. Unknown ids are ignored.
+ * @param totalItems Row count across all pages, for server mode. Null (the default) means [items]
+ *      is the full data set.
+ * @param loading Shows that rows are being loaded: a spinner while there are none, else the rows
+ *      stay, dimmed, with row clicks and checkboxes off. Sorting and pagination stay usable.
  * @param pagination Slot rendered as a full-width row below the summary line. Defaults to
  *      [DefaultPagination] (numbered pages, centered; see its `alignment`). The slot receives a
  *      [PaginationScope] exposing page state and navigation actions, so callers can fully
@@ -527,6 +621,9 @@ fun <T> DataTable(
     onPageSizeChange: ((Int) -> Unit)? = null,
     onRowClick: ((T) -> Unit)? = null,
     caption: String? = null,
+    hiddenColumnIds: Set<String> = emptySet(),
+    totalItems: Int? = null,
+    loading: Boolean = false,
     pagination: @Composable PaginationScope.() -> Unit = { DefaultPagination() }
 ) {
     val styles = MaterialTheme.styles
@@ -551,10 +648,15 @@ fun <T> DataTable(
     // Not keyed on [columns], only on what orders the rows. A new list counts even when equal to the
     // old one; derivedStateOf sees in-place changes.
     val comparator = columns.firstOrNull { it.id == effectiveSort.columnId }?.comparator
-    val sorted by remember(ByReference(items), comparator, effectiveSort.direction) {
+    val serverMode = totalItems != null
+    val sorted by remember(ByReference(items), comparator, effectiveSort.direction, serverMode) {
         // By reference: a replacement that is equal to the old item must still show.
-        derivedStateOf(referentialEqualityPolicy()) { sortedItems(items, columns, effectiveSort) }
+        derivedStateOf(referentialEqualityPolicy()) {
+            if (serverMode) items else sortedItems(items, columns, effectiveSort)
+        }
     }
+    // Rows across all pages. With [totalItems], an empty [items] during a load keeps the page.
+    val rowCount = totalItems ?: sorted.size
 
     // Page size and index: controlled when non-null, else internal. The displayed index is always
     // coerced into range, so a stale or out-of-range value never shows an invalid page.
@@ -567,29 +669,44 @@ fun <T> DataTable(
     val indexFollowsSize = pageSize != null && pageIndex == null
     var indexPageSize by remember { mutableStateOf(effectivePageSize) } // internalPageIndex counts in it
     val resizedPageIndex = if (indexFollowsSize) {
-        pageIndexAtPageSize(internalPageIndex, indexPageSize, effectivePageSize, sorted.size)
+        pageIndexAtPageSize(internalPageIndex, indexPageSize, effectivePageSize, rowCount)
     } else {
         internalPageIndex
     }
     val sizeMovedPage = resizedPageIndex != internalPageIndex
     val keptPageIndex = if (pageIndex == null) {
-        pageIndexAfterRowsChange(resizedPageIndex, pageReached, sorted.size, effectivePageSize)
+        // A server's total is final, so it moves even a page not reached yet.
+        val reached = pageReached || serverMode
+        pageIndexAfterRowsChange(resizedPageIndex, reached, rowCount, effectivePageSize)
     } else {
         resizedPageIndex
     }
     val keptPageReached = pageReached ||
-            (pageIndex == null && pageReachable(keptPageIndex, sorted.size, effectivePageSize))
+            (pageIndex == null && pageReachable(keptPageIndex, rowCount, effectivePageSize))
     val storePageIndex = keptPageIndex != internalPageIndex
+    val totalPages = dataTablePageCount(rowCount, effectivePageSize)
+    val requestedPage = pageIndex ?: keptPageIndex
+    val currentPage = dataTableShownPage(requestedPage, rowCount, effectivePageSize)
+    // A server caller loads the page it asked for, so it must hear that another one is shown.
+    val movedFrom = pageIndex ?: resizedPageIndex
+    val serverMove = if (serverMode && rowCount > 0 && currentPage != movedFrom) {
+        movedFrom to currentPage
+    } else {
+        null
+    }
+    var reportedMove by remember { mutableStateOf<Pair<Int, Int>?>(null) } // once, even if ignored
     SideEffect {
         indexPageSize = effectivePageSize
         pageReached = keptPageReached
         if (storePageIndex) internalPageIndex = keptPageIndex
-        // Only a size change is reported; clamping to fewer rows is silent.
-        if (sizeMovedPage) onPageIndexChange?.invoke(resizedPageIndex)
+        // A size change is reported; without a server, clamping to fewer rows is silent.
+        if (serverMove != null) {
+            if (serverMove != reportedMove) onPageIndexChange?.invoke(currentPage)
+        } else if (sizeMovedPage) {
+            onPageIndexChange?.invoke(resizedPageIndex)
+        }
+        reportedMove = serverMove
     }
-    val totalPages = dataTablePageCount(sorted.size, effectivePageSize)
-    val requestedPage = pageIndex ?: keptPageIndex
-    val currentPage = dataTableShownPage(requestedPage, sorted.size, effectivePageSize)
     val updatePageIndex: (Int) -> Unit = { next ->
         val target = clampPageIndex(next, totalPages)
         // Navigating replaces a held out-of-range internal page, even with the page already shown.
@@ -603,7 +720,7 @@ fun <T> DataTable(
         val newSize = size.coerceAtLeast(1)
         if (newSize != effectivePageSize) {
             // From the requested page: the shown one is 0 while there are no rows.
-            val newIndex = pageIndexAtPageSize(requestedPage, effectivePageSize, newSize, sorted.size)
+            val newIndex = pageIndexAtPageSize(requestedPage, effectivePageSize, newSize, rowCount)
             if (pageSize == null) internalPageSize = newSize
             onPageSizeChange?.invoke(newSize)
             // When the index follows the size, the page moves only if the caller applies it (above).
@@ -615,13 +732,13 @@ fun <T> DataTable(
                 }
                 // A controlled index moves relative to the page on screen, so its coerced value is
                 // not reported. With no rows there is none, and the request is what moves.
-                val held = if (pageIndex != null && sorted.isNotEmpty()) currentPage else requestedPage
+                val held = if (pageIndex != null && rowCount > 0) currentPage else requestedPage
                 if (newIndex != held) onPageIndexChange?.invoke(newIndex)
             }
         }
     }
 
-    val pageItems = dataTablePageItems(sorted, currentPage, effectivePageSize)
+    val pageItems = dataTableRowsOnScreen(sorted, totalItems, currentPage, effectivePageSize)
     val pageKeys = pageItems.map(rowKey).toSet()
     val pageSelection = pageSelectionState(pageKeys, selectedKeySet)
 
@@ -663,20 +780,25 @@ fun <T> DataTable(
         override fun setPageSize(size: Int) = updatePageSize(size)
     }
 
-    val totalWidth = columns.fold(0.dp) { acc, c -> acc + c.width } +
-            (if (enableSelection) selectionColumnWidth else 0.dp)
+    // The same instance until the columns or hidden ids change, so rows can skip.
+    val visibleColumns by remember(ByReference(columns), hiddenColumnIds) {
+        derivedStateOf(referentialEqualityPolicy()) {
+            if (hiddenColumnIds.isEmpty()) columns else columns.filterNot { it.id in hiddenColumnIds }
+        }
+    }
+    val selectionWidth = if (enableSelection) selectionColumnWidth else 0.dp
+    val scrollState = rememberScrollState() // kept when the table starts or stops being measured
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Table {
+    // [widths] is null when no column is weighted: each cell takes its column's width.
+    val table: @Composable (List<Dp>?, Dp, Modifier) -> Unit = { widths, totalWidth, tableModifier ->
+        Table(modifier = tableModifier, scrollState = scrollState) {
             TableHeader {
                 TableRow(modifier = Modifier.width(totalWidth)) {
                     if (enableSelection) {
                         TableHead(modifier = Modifier.width(selectionColumnWidth)) {
                             TriStateCheckbox(
                                 state = pageSelection,
+                                enabled = !loading,
                                 onClick = {
                                     val next = selectedKeySet.toMutableSet()
                                     if (pageSelection == ToggleableState.On) {
@@ -689,27 +811,34 @@ fun <T> DataTable(
                             )
                         }
                     }
-                    columns.forEachIndexed { index, col ->
-                        val isLast = index == columns.lastIndex
-                        TableHead(
-                            modifier = Modifier
-                                .width(col.width)
-                                .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
-                        ) {
-                            SortableHeader(
-                                column = col,
-                                sort = effectiveSort,
-                                onClick = {
-                                    if (col.sortable && col.comparator != null) {
-                                        updateSort(nextSort(effectiveSort, col.id))
-                                    }
-                                }
-                            )
+                    visibleColumns.forEachIndexed { index, col ->
+                        val isLast = index == visibleColumns.lastIndex
+                        key(col.id) {
+                            TableHead(
+                                modifier = Modifier
+                                    .width(widths?.getOrNull(index) ?: col.width)
+                                    .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
+                            ) {
+                                SortableHeader(
+                                    column = col,
+                                    sort = effectiveSort,
+                                    clickable = col.sortable && (col.comparator != null || serverMode),
+                                    onClick = { updateSort(nextSort(effectiveSort, col.id)) }
+                                )
+                            }
                         }
                     }
                 }
             }
-            TableBody {
+            val loadingDescription = MaterialTheme.komoStrings.loading
+            TableBody(
+                modifier = if (loading) {
+                    Modifier.semantics {
+                        contentDescription = loadingDescription
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                } else Modifier
+            ) {
                 if (pageItems.isEmpty()) {
                     TableRow(
                         modifier = Modifier.width(totalWidth),
@@ -722,11 +851,15 @@ fun <T> DataTable(
                                     .height(64.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = MaterialTheme.komoStrings.noResults,
-                                    color = styles.mutedForeground,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                if (loading) {
+                                    Spinner(size = 24.dp)
+                                } else {
+                                    Text(
+                                        text = MaterialTheme.komoStrings.noResults,
+                                        color = styles.mutedForeground,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                             }
                         }
                     }
@@ -736,18 +869,49 @@ fun <T> DataTable(
                         key(itemKey) {
                             DataTableRow(
                                 row = ByReference(item),
-                                columns = columns,
+                                columns = visibleColumns,
+                                widths = widths,
                                 totalWidth = totalWidth,
                                 enableSelection = enableSelection,
                                 selectionColumnWidth = selectionColumnWidth,
                                 selected = itemKey in selectedKeySet,
                                 showBottomBorder = index != pageItems.lastIndex,
-                                onClick = if (onRowClick != null) clickRow else null,
+                                onClick = if (onRowClick != null && !loading) clickRow else null,
+                                loading = loading,
                                 onSelectedChange = selectRow
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (visibleColumns.none { it.weight > 0f }) {
+            val totalWidth = visibleColumns.fold(0.dp) { acc, c -> acc + c.width } + selectionWidth
+            table(null, totalWidth, Modifier)
+        } else {
+            BoxWithConstraints {
+                val density = LocalDensity.current.density
+                val availableWidth = maxWidth
+                val measured by remember(ByReference(visibleColumns), selectionWidth, availableWidth, density) {
+                    derivedStateOf {
+                        dataTableColumnWidths(visibleColumns, selectionWidth, availableWidth, density)
+                    }
+                }
+                // Keeps the old list while the widths are equal, so rows skip when only the window resizes.
+                val widths = remember(measured) { measured }
+                // Added up in pixels, as the cells are laid out.
+                val totalPx = widths.sumOf { (it.value * density).roundToInt() } +
+                        (selectionWidth.value * density).roundToInt()
+                val totalWidth = (totalPx / density).dp
+                // Table's own horizontal scroll cannot be measured unbounded, so give it its width then.
+                val tableModifier = if (constraints.hasBoundedWidth) Modifier else Modifier.width(totalWidth)
+                table(widths, totalWidth, tableModifier)
             }
         }
 
@@ -763,7 +927,7 @@ fun <T> DataTable(
             ) {
                 if (enableSelection) {
                     Text(
-                        text = MaterialTheme.komoStrings.rowsSelected(selectedKeySet.size, sorted.size),
+                        text = MaterialTheme.komoStrings.rowsSelected(selectedKeySet.size, rowCount),
                         color = styles.mutedForeground,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)
@@ -792,16 +956,18 @@ private class ByReference<T>(val value: T) {
 private fun <T> DataTableRow(
     row: ByReference<T>,
     columns: List<DataTableColumn<T>>,
+    widths: List<Dp>?,
     totalWidth: Dp,
     enableSelection: Boolean,
     selectionColumnWidth: Dp,
     selected: Boolean,
     showBottomBorder: Boolean,
     onClick: ((T) -> Unit)?,
+    loading: Boolean,
     onSelectedChange: (T, Boolean) -> Unit
 ) {
     TableRow(
-        modifier = Modifier.width(totalWidth),
+        modifier = Modifier.width(totalWidth).alpha(if (loading) 0.5f else 1f),
         onClick = onClick?.let { { it(row.value) } },
         selected = selected,
         showBottomBorder = showBottomBorder
@@ -810,18 +976,21 @@ private fun <T> DataTableRow(
             TableCell(modifier = Modifier.width(selectionColumnWidth)) {
                 Checkbox(
                     checked = selected,
+                    enabled = !loading,
                     onCheckedChange = { checked -> onSelectedChange(row.value, checked) }
                 )
             }
         }
         columns.forEachIndexed { index, col ->
             val isLast = index == columns.lastIndex
-            TableCell(
-                modifier = Modifier
-                    .width(col.width)
-                    .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
-            ) {
-                col.cell(this, row.value)
+            key(col.id) { // cell state stays with its column when another is hidden
+                TableCell(
+                    modifier = Modifier
+                        .width(widths?.getOrNull(index) ?: col.width)
+                        .then(if (isLast) Modifier.padding(end = 24.dp) else Modifier)
+                ) {
+                    col.cell(this, row.value)
+                }
             }
         }
     }
@@ -831,13 +1000,12 @@ private fun <T> DataTableRow(
 private fun SortableHeader(
     column: DataTableColumn<*>,
     sort: SortState,
+    clickable: Boolean,
     onClick: () -> Unit
 ) {
     val styles = MaterialTheme.styles
     val strings = MaterialTheme.komoStrings
     val isActive = sort.columnId == column.id && sort.direction != SortDirection.NONE
-    val clickable = column.sortable && column.comparator != null
-
     val rowModifier = if (clickable) {
         Modifier.komoClickable(
             onClick = onClick,

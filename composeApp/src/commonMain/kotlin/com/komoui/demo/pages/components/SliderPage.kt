@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.komoui.components.RangeSlider
 import com.komoui.components.Slider
 import com.komoui.themes.styles
 import com.komoui.demo.components.ContentPageWithTitle
@@ -81,6 +83,23 @@ fun SliderPage() {
                 Text(
                     text = "Disabled Value: ${sliderValue3.roundToInt()}",
                     color = MaterialTheme.styles.mutedForeground,
+                    fontSize = 14.sp
+                )
+            }
+        }
+
+        ContentPageWithTitle("4. Range slider") {
+            var priceRange by remember { mutableStateOf(200f..800f) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RangeSlider(
+                    value = priceRange,
+                    onValueChange = { priceRange = it },
+                    valueRange = 0f..1000f,
+                    steps = 19 // 50 apart
+                )
+                Text(
+                    text = "Price: $${priceRange.start.roundToInt()} - $${priceRange.endInclusive.roundToInt()}",
+                    color = MaterialTheme.styles.foreground,
                     fontSize = 14.sp
                 )
             }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import com.komoui.utils.animatedBorder
 import com.komoui.utils.collectIsFocusVisible
 import com.komoui.utils.komoClickable
 import com.komoui.utils.rememberAnchoredPopupPositionProvider
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 class DateFormatter(private val pattern: String) {
@@ -59,6 +61,11 @@ class DateFormatter(private val pattern: String) {
     }
 }
 
+/**
+ * Input field that opens a [Calendar] popup to pick a single date.
+ *
+ * @param firstDayOfWeek The day each calendar week row starts on. Defaults to Sunday.
+ */
 @Composable
 fun DatePicker(
     onDateSelected: (LocalDate) -> Unit,
@@ -72,6 +79,7 @@ fun DatePicker(
     dateSelectionMode: DateSelectionMode = DateSelectionMode.All,
     colors: CalendarStyle = CalendarDefaults.colors(),
     fieldColors: FieldColors = KomoFieldDefaults.colors(),
+    firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
@@ -100,11 +108,17 @@ fun DatePicker(
             ),
             initialMonth = selectedDate?.let { YearMonth.from(it) } ?: YearMonth.now(),
             dateSelectionMode = dateSelectionMode,
-            colors = colors
+            colors = colors,
+            firstDayOfWeek = firstDayOfWeek
         )
     }
 }
 
+/**
+ * Input field that opens a [Calendar] popup to pick a date range.
+ *
+ * @param firstDayOfWeek The day each calendar week row starts on. Defaults to Sunday.
+ */
 @Composable
 fun DateRangePicker(
     onRangeSelected: (DateRange) -> Unit,
@@ -118,6 +132,7 @@ fun DateRangePicker(
     dateSelectionMode: DateSelectionMode = DateSelectionMode.All,
     colors: CalendarStyle = CalendarDefaults.colors(),
     fieldColors: FieldColors = KomoFieldDefaults.colors(),
+    firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
@@ -148,7 +163,8 @@ fun DateRangePicker(
             ),
             initialMonth = selectedRange?.start?.let { YearMonth.from(it) } ?: YearMonth.now(),
             dateSelectionMode = dateSelectionMode,
-            colors = colors
+            colors = colors,
+            firstDayOfWeek = firstDayOfWeek
         )
     }
 }
@@ -172,6 +188,9 @@ internal fun DatePickerScaffold(
     trailingIcon: @Composable (() -> Unit)?,
     popover: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
+    val enabled = fieldEnabled(enabled)
+    val isError = isError || LocalFieldState.current?.error != null
+    val triggerSemantics = fieldTriggerSemantics(modifier, displayText ?: placeholder, isError, supportingText)
     val themeColors = MaterialTheme.styles
     val radius = MaterialTheme.radius
     var showCalendarPopup by remember { mutableStateOf(false) }
@@ -196,6 +215,7 @@ internal fun DatePickerScaffold(
                 .height(KomoFieldDefaults.Height)
                 .clip(RoundedCornerShape(radius.md))
                 .animatedBorder(1.dp, RoundedCornerShape(radius.md)) { currentBorderColor.value }
+                .then(triggerSemantics)
                 .komoClickable(
                     onClick = { showCalendarPopup = !showCalendarPopup },
                     enabled = enabled,
@@ -239,12 +259,14 @@ internal fun DatePickerScaffold(
                 properties = PopupProperties(focusable = true),
                 onDismissRequest = { showCalendarPopup = false }
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(radius.md))
-                        .background(themeColors.popover)
-                ) {
-                    popover { showCalendarPopup = false }
+                CompositionLocalProvider(LocalFieldState provides null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(radius.md))
+                            .background(themeColors.popover)
+                    ) {
+                        popover { showCalendarPopup = false }
+                    }
                 }
             }
         }

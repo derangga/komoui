@@ -5,6 +5,8 @@
 
 **KomoUI** (Kotlin Modern UI) is a Compose Multiplatform UI component library for Android, iOS, desktop (JVM) and web (wasmJs). Beautifully designed, customizable components with a Material 3 foundation.
 
+Docs with live previews: [komoui.site](https://komoui.site)
+
 ## Overview
 
 KomoUI brings a clean, modern component system to Compose Multiplatform:
@@ -97,7 +99,7 @@ KomoTheme {
 
 ## Components
 
-Accordion · Alert · AlertDialog · AspectRatio · Avatar · Badge · Breadcrumb · Button · ButtonGroup · Calendar · Card · Carousel · Charts (Bar/Line/Area/Pie/Radial) · Checkbox · Collapsible · Combobox · DataTable · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Field · HoverCard · Input · InputGroup · InputOTP · Kbd · Label · MultiSelect · Pagination · Popover · Progress · RadioButton · ScrollArea · Select · Separator · Sheet · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs · Textarea · TimePicker · Toggle · ToggleGroup · Tooltip
+Accordion · Alert · AlertDialog · AspectRatio · Avatar · Badge · Breadcrumb · Button · ButtonGroup · Calendar · Card · Carousel · Charts (Bar/Line/Area/Pie/Radial) · Checkbox · Collapsible · Combobox · Command · DataTable · DatePicker · Dialog · Drawer · DropdownMenu · Empty · Field · HoverCard · Input · InputGroup · InputOTP · Kbd · Label · MultiSelect · Pagination · Popover · Progress · RadioButton · RangeSlider · ScrollArea · Select · Separator · Sheet · Sidebar · Skeleton · Slider · Sonner · Spinner · Switch · Table · Tabs · Textarea · TimePicker · Toggle · ToggleGroup · Tooltip
 
 ## Use with AI agents
 

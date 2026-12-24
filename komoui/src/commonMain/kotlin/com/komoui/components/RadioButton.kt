@@ -95,6 +95,7 @@ fun <T> RadioGroupScope<T>.RadioButtonWithLabel(
     enabled: Boolean = true,
     colors: RadioButtonStyle = RadioButtonDefaults.colors()
 ) {
+    val enabled = fieldEnabled(enabled)
     val isSelected = (selectedValue == value)
 
     Row(

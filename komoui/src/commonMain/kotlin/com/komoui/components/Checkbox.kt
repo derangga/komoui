@@ -72,6 +72,7 @@ internal fun CheckboxImpl(
     enabled: Boolean,
     colors: CheckboxStyle,
 ) {
+    val enabled = fieldEnabled(enabled)
     val radius = MaterialTheme.radius
 
     // Resolve all colors in a single block

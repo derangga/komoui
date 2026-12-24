@@ -74,6 +74,7 @@ fun InputGroup(
     focusRequester: FocusRequester? = null,
     textObfuscationMode: TextObfuscationMode? = null
 ) {
+    val enabled = fieldEnabled(enabled) // the addons dim with the input
     val styles = MaterialTheme.styles
     val addonColor = if (enabled) styles.mutedForeground else styles.mutedForeground.copy(alpha = 0.5f)
 

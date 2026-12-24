@@ -24,6 +24,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -167,67 +168,69 @@ fun Drawer(
             },
             properties = ModalBottomSheetProperties(shouldDismissOnBackPress),
         ) {
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-            ) {
-                // Header (Title and Description)
-                Row(
-                    modifier = Modifier.fillMaxWidth()
+            CompositionLocalProvider(LocalFieldState provides null) {
+                Column(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        ProvideTextStyle(
-                            value = MaterialTheme.komoTypography.titleLarge.copy(
-                                color = styles.foreground
-                            )
-                        ) {
-                            title()
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ProvideTextStyle(
-                            value = MaterialTheme.komoTypography.body.copy(
-                                color = styles.mutedForeground
-                            )
-                        ) {
-                            description()
-                        }
-                    }
-
-                    if (showCloseButton) {
-                        Box(
-                            modifier = Modifier
-                                .offset(y = (-12).dp),
-                        ) {
-                            IconButton(
-                                onClick = onDismissRequest,
-                                size = ButtonSize.IconSm,
-                            ) {
-                                Icon(
-                                    imageVector = KomoIcons.Close,
-                                    contentDescription = MaterialTheme.komoStrings.close,
-                                    tint = styles.mutedForeground
+                    // Header (Title and Description)
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            ProvideTextStyle(
+                                value = MaterialTheme.komoTypography.titleLarge.copy(
+                                    color = styles.foreground
                                 )
+                            ) {
+                                title()
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ProvideTextStyle(
+                                value = MaterialTheme.komoTypography.body.copy(
+                                    color = styles.mutedForeground
+                                )
+                            ) {
+                                description()
+                            }
+                        }
+
+                        if (showCloseButton) {
+                            Box(
+                                modifier = Modifier
+                                    .offset(y = (-12).dp),
+                            ) {
+                                IconButton(
+                                    onClick = onDismissRequest,
+                                    size = ButtonSize.IconSm,
+                                ) {
+                                    Icon(
+                                        imageVector = KomoIcons.Close,
+                                        contentDescription = MaterialTheme.komoStrings.close,
+                                        tint = styles.mutedForeground
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                // Main Content Slot
-                Column(modifier = Modifier.fillMaxWidth(), content = content)
+                    // Main Content Slot
+                    Column(modifier = Modifier.fillMaxWidth(), content = content)
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                // Footer (Actions)
-                footer?.let {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End, // justify-end
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = it
-                    )
+                    // Footer (Actions)
+                    footer?.let {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End, // justify-end
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = it
+                        )
+                    }
                 }
             }
         }
