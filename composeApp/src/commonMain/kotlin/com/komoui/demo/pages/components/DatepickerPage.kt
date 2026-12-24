@@ -2,6 +2,7 @@ package com.komoui.demo.pages.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -19,14 +20,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.komoui.components.Button
+import com.komoui.components.ButtonSize
+import com.komoui.components.ButtonVariant
+import com.komoui.components.DateFormatter
 import com.komoui.components.DatePicker
+import com.komoui.components.DateRange
+import com.komoui.components.DateRangePicker
 import com.komoui.components.DateSelectionMode
 import com.komoui.kmp.format
 import com.komoui.themes.styles
 import com.komoui.utils.now
 import com.komoui.demo.components.ContentPageWithTitle
 import com.komoui.demo.components.Layout
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 @Composable
 fun DatePickerPage() {
@@ -99,5 +109,103 @@ fun DatePickerPage() {
                 )
             }
         }
+
+        ContentPageWithTitle("3. Date range picker without pre-filled") {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                var range1 by remember { mutableStateOf<DateRange?>(null) }
+                DateRangePicker(
+                    selectedRange = range1,
+                    onRangeSelected = { range1 = it },
+                    modifier = Modifier.width(280.dp),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = "Pick date range",
+                            tint = MaterialTheme.styles.mutedForeground,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                )
+
+                Text(
+                    text = "Selected Range: ${range1.label()}",
+                    color = MaterialTheme.styles.foreground,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+
+        ContentPageWithTitle("4. Date range picker with pre-filled, future or today") {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                var range2 by remember {
+                    val today = LocalDate.now()
+                    mutableStateOf<DateRange?>(DateRange(today, today.plus(6, DateTimeUnit.DAY)))
+                }
+                DateRangePicker(
+                    selectedRange = range2,
+                    onRangeSelected = { range2 = it },
+                    modifier = Modifier.width(280.dp),
+                    dateSelectionMode = DateSelectionMode.FutureOrToday,
+                    supportingText = "Check-in and check-out",
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = "Pick date range",
+                            tint = MaterialTheme.styles.mutedForeground,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                )
+
+                Text(
+                    text = "Booking: ${range2.label()}",
+                    color = MaterialTheme.styles.foreground,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+
+        ContentPageWithTitle("5. Date range picker with presets and custom format") {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                var range3 by remember { mutableStateOf<DateRange?>(null) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(7, 30).forEach { days ->
+                        Button(
+                            onClick = {
+                                val today = LocalDate.now()
+                                range3 = DateRange(today.minus(days - 1, DateTimeUnit.DAY), today)
+                            },
+                            variant = ButtonVariant.Outline,
+                            size = ButtonSize.Sm,
+                        ) {
+                            Text("Last $days days")
+                        }
+                    }
+                }
+                DateRangePicker(
+                    selectedRange = range3,
+                    onRangeSelected = { range3 = it },
+                    modifier = Modifier.width(280.dp),
+                    placeholder = "Select a report period",
+                    dateTimeFormat = DateFormatter.ofPattern("dd/MM/yyyy"),
+                    dateSelectionMode = DateSelectionMode.PastOrToday
+                )
+
+                Text(
+                    text = "Report Period: ${range3.label()}",
+                    color = MaterialTheme.styles.foreground,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
     }
 }
+
+private fun DateRange?.label(): String =
+    this?.let { "${it.start.format("MMM dd, yyyy")} - ${it.end.format("MMM dd, yyyy")}" } ?: "None"

@@ -27,6 +27,13 @@ More built-in text now comes from `KomoStrings`, such as "Loading" and the defau
 - The `DataTable` header checkbox shows a dash when only some rows on the page are selected. Clicking it then selects the whole page.
 - `DataTable` sorts again for every new `items` list. If you derive the list, for example by filtering, wrap it in `remember`.
 
+**Range calendar**
+
+- A range `Calendar` and `DateRangePicker` show two months side by side when they have at least 536 dp of width. The two-month header has plain titles and no month or year selectors. To keep a `Calendar` at one month, pass `Modifier.widthIn(max = 300.dp)`.
+- The month and year text defaults to the theme's `foreground` color. It was black in dark mode when no `Surface` set a content color.
+- The range is drawn with rounded start and end days, and its band is rounded where a week wraps.
+- A range `Calendar` now crashes inside a parent that asks for intrinsic sizes, such as `Modifier.height(IntrinsicSize.Min)` or the content of `DropdownMenu`. Use `Popover` or a fixed size instead.
+
 **Charts**
 
 Scrollable charts limit their content to 262,000 px, because wider content could crash.

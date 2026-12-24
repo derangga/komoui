@@ -206,4 +206,56 @@ class CalendarTest {
         assertNull(s.end)
         assertFalse(s.complete)
     }
+
+    // --- two-month range layout ---
+
+    private val jan = YearMonth(2026, Month.JANUARY)
+    private val dec = YearMonth(2025, Month.DECEMBER)
+
+    @Test
+    fun paddingDaysOfTheOtherVisibleMonthAreBlank() {
+        val visible = listOf(dec, jan)
+        assertTrue(isShownInOtherMonth(d(2026, 1, 2), dec, visible))
+        assertTrue(isShownInOtherMonth(d(2025, 12, 30), jan, visible))
+        assertFalse(isShownInOtherMonth(d(2025, 12, 30), dec, visible))
+        assertFalse(isShownInOtherMonth(d(2025, 11, 30), dec, visible))
+        assertFalse(isShownInOtherMonth(d(2026, 1, 2), dec, listOf(dec)))
+    }
+
+    @Test
+    fun pickingADayMovesOnlyAsFarAsNeeded() {
+        val feb = YearMonth(2026, Month.FEBRUARY)
+        assertEquals(jan, firstMonthShowing(d(2026, 1, 31), jan, 2))
+        assertEquals(jan, firstMonthShowing(d(2026, 2, 28), jan, 2))
+        assertEquals(feb, firstMonthShowing(d(2026, 3, 1), jan, 2))
+        assertEquals(dec, firstMonthShowing(d(2025, 12, 31), jan, 2))
+        // One month: always the picked day's month.
+        assertEquals(feb, firstMonthShowing(d(2026, 2, 1), jan, 1))
+        assertEquals(jan, firstMonthShowing(d(2026, 1, 1), dec, 1))
+        // Across the new year.
+        assertEquals(dec, firstMonthShowing(d(2026, 1, 1), YearMonth(2025, Month.NOVEMBER), 2))
+    }
+
+    @Test
+    fun rangeBandRoundsAtItsEndsAndWhereAWeekWraps() {
+        val start = d(2026, 1, 6)
+        val end = d(2026, 1, 17)
+        fun band(day: Int, rowStart: Boolean = false, rowEnd: Boolean = false) =
+            rangeBandEnds(d(2026, 1, day), start, end, rowStart, rowEnd)
+
+        assertNull(band(5))
+        assertEquals(RangeBandEnds(true, false), band(6))
+        assertEquals(RangeBandEnds(false, false), band(8))
+        assertEquals(RangeBandEnds(false, true), band(10, rowEnd = true))
+        assertEquals(RangeBandEnds(true, false), band(11, rowStart = true))
+        assertEquals(RangeBandEnds(false, true), band(17, rowEnd = true))
+        assertNull(band(18))
+    }
+
+    @Test
+    fun singleDayRangeHasNoBand() {
+        val day = d(2026, 1, 6)
+        assertNull(rangeBandEnds(day, day, day, isRowStart = false, isRowEnd = false))
+        assertNull(rangeBandEnds(day, null, null, isRowStart = false, isRowEnd = false))
+    }
 }
