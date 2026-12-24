@@ -160,7 +160,7 @@ mavenPublishing {
     coordinates(
         groupId = "io.github.derangga",
         artifactId = "komoui",
-        version = "0.5.0"
+        version = "0.6.0"
     )
 
     // Configure POM metadata for the published artifact
